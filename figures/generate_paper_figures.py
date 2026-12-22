@@ -48,13 +48,13 @@ plt.rcParams.update({
     "savefig.pad_inches": 0.06,
 })
 
-# Exact FANcY (SIGCOMM '22) Harmonized Palette
-C_TEAL  = "#009090"   # Primary ours / 100 ms SONiC
-C_BLUE  = "#0074B8"   # Fast path / REPS
-C_AMBER = "#FC9000"   # SpraySense / highlight
-C_RED   = "#E04838"   # Walsh / 007 / error
-C_GRAY  = "#7A8694"   # Oblivious / NetBouncer
-C_INK   = "#1A1A1A"   # Crisp black ink
+# Trigger-then-Mask Original Cohesive Palette (muted, colorblind-safe, publication-grade)
+C_TEAL  = "#0E7C7B"   # Deep slate teal (100 ms SONiC / primary ours)
+C_BLUE  = "#2563A6"   # Steel cobalt (20 ms fast path / REPS)
+C_AMBER = "#E08E26"   # Warm ochre (SpraySense / highlight)
+C_RED   = "#D6453A"   # Muted vermilion (Walsh / 007 / fault)
+C_GRAY  = "#7B8794"   # Neutral slate (Oblivious / NetBouncer)
+C_INK   = "#1E293B"   # Crisp slate ink
 
 
 def style_legend(leg):

@@ -1,174 +1,138 @@
-<mxfile host="app.diagrams.net" modified="2026-12-22T19:08:00.000Z" agent="Trigger-then-Mask" version="24.7.17" type="device">
-  <diagram id="process-fancy" name="Trigger-then-Mask FSM &amp; Protocol Timeline (FANcY Figs 3 &amp; 4 Style)">
-    <mxGraphModel dx="1080" dy="400" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1040" pageHeight="370" math="0" shadow="0">
+<mxfile host="app.diagrams.net" modified="2026-12-22T19:30:00.000Z" agent="Trigger-then-Mask" version="24.7.17" type="device">
+  <diagram id="process-original" name="Trigger-then-Mask Counterfactual Epoch Timeline">
+    <mxGraphModel dx="1100" dy="380" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1040" pageHeight="340" math="0" shadow="0">
       <root>
         <mxCell id="0"/>
         <mxCell id="1" parent="0"/>
 
-        <!-- LEFT PANEL: FANcY Fig. 3 style Finite State Machine -->
-        <mxCell id="fsm_title" value="(a) Trigger-then-Mask controller FSM" style="text=1;fillColor=none;strokeColor=none;fontSize=10.5;fontStyle=1;fontColor=#1A1A1A;" vertex="1" parent="1">
-          <mxGeometry x="30" y="332" width="360" height="24" as="geometry"/>
+        <!-- Subtle row lane labels on far left -->
+        <mxCell id="rl1" value="Phase &amp;&#10;Schedule" style="text=1;fillColor=none;strokeColor=none;fontSize=9.2;fontStyle=1;fontColor=#334155;align=right;spacingRight=6;" vertex="1" parent="1"><mxGeometry x="6" y="42" width="84" height="44" as="geometry"/></mxCell>
+        <mxCell id="rl2" value="Active ToR&#10;ECMP Table" style="text=1;fillColor=none;strokeColor=none;fontSize=9.2;fontStyle=1;fontColor=#334155;align=right;spacingRight=6;" vertex="1" parent="1"><mxGeometry x="6" y="122" width="84" height="44" as="geometry"/></mxCell>
+        <mxCell id="rl3" value="Observed&#10;Loss r_u(t)" style="text=1;fillColor=none;strokeColor=none;fontSize=9.2;fontStyle=1;fontColor=#334155;align=right;spacingRight=6;" vertex="1" parent="1"><mxGeometry x="6" y="216" width="84" height="44" as="geometry"/></mxCell>
+
+        <!-- ===== TOP ROW: Horizontal Time Axis (Stage 1 -> Trigger t1 -> Stage 2 Randomized Slots -> M7 -> Restore) ===== -->
+        <!-- Stage 1 Passive Block -->
+        <mxCell id="p_s1" value="Stage 1: Passive (G_all)" style="rounded=0;fillColor=#EBF2FA;strokeColor=#2563A6;strokeWidth=1.0;fontSize=9.2;fontStyle=1;fontColor=#1E3A5F;" vertex="1" parent="1">
+          <mxGeometry x="100" y="44" width="160" height="38" as="geometry"/>
         </mxCell>
 
-        <!-- 4 clean circular FSM states (FANcY Fig. 3 white circles, thin crisp black stroke) -->
-        <mxCell id="st_idle" value="Passive&#10;Idle&#10;(G_all)" style="ellipse=1;fillColor=#E4FCAC;strokeColor=#222222;strokeWidth=1.1;fontSize=9.5;fontColor=#1A1A1A;" vertex="1" parent="1">
-          <mxGeometry x="165" y="28" width="76" height="76" as="geometry"/>
-        </mxCell>
-        <mxCell id="st_flip" value="Mask&#10;Slot k&#10;(G_{-pi})" style="ellipse=1;fillColor=#FCE8D4;strokeColor=#222222;strokeWidth=1.1;fontSize=9.5;fontColor=#1A1A1A;" vertex="1" parent="1">
-          <mxGeometry x="312" y="132" width="76" height="76" as="geometry"/>
-        </mxCell>
-        <mxCell id="st_meas" value="Collect&#10;T_eff&#10;Epoch" style="ellipse=1;fillColor=#FFFFFF;strokeColor=#222222;strokeWidth=1.1;fontSize=9.5;fontColor=#1A1A1A;" vertex="1" parent="1">
-          <mxGeometry x="165" y="232" width="76" height="76" as="geometry"/>
-        </mxCell>
-        <mxCell id="st_eval" value="M7 Test&#10;&amp; Peel&#10;Verdict" style="ellipse=1;fillColor=#FCE470;strokeColor=#222222;strokeWidth=1.1;fontSize=9.5;fontColor=#1A1A1A;" vertex="1" parent="1">
-          <mxGeometry x="22" y="132" width="76" height="76" as="geometry"/>
+        <!-- Stage 2 Cycle Container Header -->
+        <mxCell id="p_cyc_hdr" value="Stage 2: Randomized Cycle c  (pi_u = [s2, s0, s3, s1])   x n1 cycles" style="text=1;fillColor=none;strokeColor=none;fontSize=9.4;fontStyle=1;fontColor=#0B5958;" vertex="1" parent="1">
+          <mxGeometry x="278" y="14" width="584" height="22" as="geometry"/>
         </mxCell>
 
-        <!-- FSM transition arrows (clean black with italic labels, FANcY Fig. 3 style!) -->
-        <mxCell id="fe1" value="Stage-1 LOO-2&#10;+ host gate" style="endArrow=classic;strokeColor=#222222;strokeWidth=1.05;fontSize=8.6;fontStyle=2;fontColor=#444444;labelOffsetX=36;labelOffsetY=-14;" edge="1" parent="1" source="st_idle" target="st_flip">
-          <mxGeometry relative="1" as="geometry"/>
-        </mxCell>
-        <mxCell id="fe2" value="discard&#10;T_settle" style="endArrow=classic;strokeColor=#222222;strokeWidth=1.05;fontSize=8.6;fontStyle=2;fontColor=#444444;labelOffsetX=44;labelOffsetY=16;" edge="1" parent="1" source="st_flip" target="st_meas">
-          <mxGeometry relative="1" as="geometry"/>
-        </mxCell>
-        <mxCell id="fe3" value="next slot k+1&#10;(c=1..n1, k=0..S-1)" style="endArrow=classic;strokeColor=#0074B8;strokeWidth=1.0;dashed=1;curveRad=0.36;fontSize=8.0;fontStyle=2;fontColor=#0074B8;labelOffsetX=-46;labelOffsetY=-14;" edge="1" parent="1" source="st_meas" target="st_flip">
-          <mxGeometry relative="1" as="geometry"/>
-        </mxCell>
-        <mxCell id="fe4" value="n1 cycles&#10;complete" style="endArrow=classic;strokeColor=#222222;strokeWidth=1.05;fontSize=8.6;fontStyle=2;fontColor=#444444;labelOffsetX=-34;labelOffsetY=12;" edge="1" parent="1" source="st_meas" target="st_eval">
-          <mxGeometry relative="1" as="geometry"/>
-        </mxCell>
-        <mxCell id="fe5" value="report &amp;&#10;restore G_all" style="endArrow=classic;strokeColor=#222222;strokeWidth=1.05;fontSize=8.6;fontStyle=2;fontColor=#444444;labelOffsetX=-38;labelOffsetY=-14;" edge="1" parent="1" source="st_eval" target="st_idle">
-          <mxGeometry relative="1" as="geometry"/>
-        </mxCell>
-        <mxCell id="fe6" value="peel (a/2)" style="endArrow=classic;strokeColor=#FC9000;strokeWidth=1.05;dashed=1;fontSize=8.3;fontStyle=2;fontColor=#C96D00;labelOffsetX=0;labelOffsetY=-9;" edge="1" parent="1" source="st_eval" target="st_flip">
-          <mxGeometry relative="1" as="geometry"/>
+        <!-- 4 Randomized Epoch Slots: each has Guard T_settle (amber) + Effective T_eff (teal/white) -->
+        <!-- Slot 0: mask s2 -->
+        <mxCell id="g_s0" value="" style="rounded=0;fillColor=#FEF3E6;strokeColor=#E08E26;strokeWidth=0.9;" vertex="1" parent="1"><mxGeometry x="278" y="44" width="24" height="38" as="geometry"/></mxCell>
+        <mxCell id="e_s0" value="Mask s2&#10;T_eff" style="rounded=0;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=0.95;fontSize=8.6;fontColor=#1E293B;" vertex="1" parent="1"><mxGeometry x="302" y="44" width="114" height="38" as="geometry"/></mxCell>
+
+        <!-- Slot 1: mask s0 (FAULTY SPINE!) -->
+        <mxCell id="g_s1" value="" style="rounded=0;fillColor=#FEF3E6;strokeColor=#E08E26;strokeWidth=0.9;" vertex="1" parent="1"><mxGeometry x="424" y="44" width="24" height="38" as="geometry"/></mxCell>
+        <mxCell id="e_s1" value="Mask s0 (fault)&#10;T_eff" style="rounded=0;fillColor=#E8F3F3;strokeColor=#0E7C7B;strokeWidth=1.2;fontSize=8.6;fontStyle=1;fontColor=#0B5958;" vertex="1" parent="1"><mxGeometry x="448" y="44" width="114" height="38" as="geometry"/></mxCell>
+
+        <!-- Slot 2: mask s3 -->
+        <mxCell id="g_s2" value="" style="rounded=0;fillColor=#FEF3E6;strokeColor=#E08E26;strokeWidth=0.9;" vertex="1" parent="1"><mxGeometry x="570" y="44" width="24" height="38" as="geometry"/></mxCell>
+        <mxCell id="e_s2" value="Mask s3&#10;T_eff" style="rounded=0;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=0.95;fontSize=8.6;fontColor=#1E293B;" vertex="1" parent="1"><mxGeometry x="594" y="44" width="114" height="38" as="geometry"/></mxCell>
+
+        <!-- Slot 3: mask s1 -->
+        <mxCell id="g_s3" value="" style="rounded=0;fillColor=#FEF3E6;strokeColor=#E08E26;strokeWidth=0.9;" vertex="1" parent="1"><mxGeometry x="716" y="44" width="24" height="38" as="geometry"/></mxCell>
+        <mxCell id="e_s3" value="Mask s1&#10;T_eff" style="rounded=0;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=0.95;fontSize=8.6;fontColor=#1E293B;" vertex="1" parent="1"><mxGeometry x="740" y="44" width="114" height="38" as="geometry"/></mxCell>
+
+        <!-- Guard T_settle legend callout (tiny, crisp) -->
+        <mxCell id="lbl_settle" value="T_settle (discard)" style="text=1;fillColor=none;strokeColor=none;fontSize=8.0;fontStyle=2;fontColor=#8A4B08;align=left;spacingLeft=2;" vertex="1" parent="1"><mxGeometry x="276" y="86" width="110" height="16" as="geometry"/></mxCell>
+
+        <!-- Final M7 & Restore Block -->
+        <mxCell id="p_end" value="M7 Test &amp;&#10;Restore G_all" style="rounded=0;fillColor=#E8F3F3;strokeColor=#0E7C7B;strokeWidth=1.1;fontSize=9.0;fontStyle=1;fontColor=#0B5958;" vertex="1" parent="1">
+          <mxGeometry x="876" y="44" width="144" height="38" as="geometry"/>
         </mxCell>
 
-        <!-- Subtle vertical divider between (a) and (b) -->
-        <mxCell id="vdiv" value="" style="endArrow=none;strokeColor=#D5DBE0;strokeWidth=1.0;dashed=1;" edge="1" parent="1">
+        <!-- Vertical dashed trigger line at t1 -->
+        <mxCell id="vl_t1" value="" style="endArrow=none;strokeColor=#E08E26;strokeWidth=1.4;dashed=1;" edge="1" parent="1">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="435" y="18" as="sourcePoint"/>
-            <mxPoint x="435" y="348" as="targetPoint"/>
+            <mxPoint x="269" y="24" as="sourcePoint"/>
+            <mxPoint x="269" y="294" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="lbl_t1" value="trigger t_1" style="text=1;fillColor=none;strokeColor=none;fontSize=8.4;fontStyle=3;fontColor=#8A4B08;" vertex="1" parent="1"><mxGeometry x="234" y="296" width="70" height="16" as="geometry"/></mxCell>
+
+        <!-- ===== MIDDLE ROW: Active ToR ECMP Table per Slot (Visual 4-slot arrays!) ===== -->
+        <!-- Stage 1: G_all -->
+        <mxCell id="t0_0" value="0" style="rounded=0;fillColor=#EBF2FA;strokeColor=#2563A6;strokeWidth=0.8;fontSize=8.4;" vertex="1" parent="1"><mxGeometry x="124" y="130" width="28" height="24" as="geometry"/></mxCell>
+        <mxCell id="t0_1" value="1" style="rounded=0;fillColor=#EBF2FA;strokeColor=#2563A6;strokeWidth=0.8;fontSize=8.4;" vertex="1" parent="1"><mxGeometry x="152" y="130" width="28" height="24" as="geometry"/></mxCell>
+        <mxCell id="t0_2" value="2" style="rounded=0;fillColor=#EBF2FA;strokeColor=#2563A6;strokeWidth=0.8;fontSize=8.4;" vertex="1" parent="1"><mxGeometry x="180" y="130" width="28" height="24" as="geometry"/></mxCell>
+        <mxCell id="t0_3" value="3" style="rounded=0;fillColor=#EBF2FA;strokeColor=#2563A6;strokeWidth=0.8;fontSize=8.4;" vertex="1" parent="1"><mxGeometry x="208" y="130" width="28" height="24" as="geometry"/></mxCell>
+
+        <!-- Slot 0: G_{-2} -->
+        <mxCell id="t1_0" value="0" style="rounded=0;fillColor=#FFFFFF;strokeColor=#475569;strokeWidth=0.8;fontSize=8.4;" vertex="1" parent="1"><mxGeometry x="298" y="130" width="28" height="24" as="geometry"/></mxCell>
+        <mxCell id="t1_1" value="1" style="rounded=0;fillColor=#FFFFFF;strokeColor=#475569;strokeWidth=0.8;fontSize=8.4;" vertex="1" parent="1"><mxGeometry x="326" y="130" width="28" height="24" as="geometry"/></mxCell>
+        <mxCell id="t1_2" value="x" style="rounded=0;fillColor=#FEF3E6;strokeColor=#E08E26;strokeWidth=1.0;fontSize=8.4;fontStyle=1;fontColor=#8A4B08;" vertex="1" parent="1"><mxGeometry x="354" y="130" width="28" height="24" as="geometry"/></mxCell>
+        <mxCell id="t1_3" value="3" style="rounded=0;fillColor=#FFFFFF;strokeColor=#475569;strokeWidth=0.8;fontSize=8.4;" vertex="1" parent="1"><mxGeometry x="382" y="130" width="28" height="24" as="geometry"/></mxCell>
+
+        <!-- Slot 1: G_{-0} -->
+        <mxCell id="t2_0" value="x" style="rounded=0;fillColor=#FDECEB;strokeColor=#D6453A;strokeWidth=1.1;fontSize=8.4;fontStyle=1;fontColor=#D6453A;" vertex="1" parent="1"><mxGeometry x="444" y="130" width="28" height="24" as="geometry"/></mxCell>
+        <mxCell id="t2_1" value="1" style="rounded=0;fillColor=#E8F3F3;strokeColor=#0E7C7B;strokeWidth=0.8;fontSize=8.4;" vertex="1" parent="1"><mxGeometry x="472" y="130" width="28" height="24" as="geometry"/></mxCell>
+        <mxCell id="t2_2" value="2" style="rounded=0;fillColor=#E8F3F3;strokeColor=#0E7C7B;strokeWidth=0.8;fontSize=8.4;" vertex="1" parent="1"><mxGeometry x="500" y="130" width="28" height="24" as="geometry"/></mxCell>
+        <mxCell id="t2_3" value="3" style="rounded=0;fillColor=#E8F3F3;strokeColor=#0E7C7B;strokeWidth=0.8;fontSize=8.4;" vertex="1" parent="1"><mxGeometry x="528" y="130" width="28" height="24" as="geometry"/></mxCell>
+
+        <!-- Slot 2: G_{-3} -->
+        <mxCell id="t3_0" value="0" style="rounded=0;fillColor=#FFFFFF;strokeColor=#475569;strokeWidth=0.8;fontSize=8.4;" vertex="1" parent="1"><mxGeometry x="590" y="130" width="28" height="24" as="geometry"/></mxCell>
+        <mxCell id="t3_1" value="1" style="rounded=0;fillColor=#FFFFFF;strokeColor=#475569;strokeWidth=0.8;fontSize=8.4;" vertex="1" parent="1"><mxGeometry x="618" y="130" width="28" height="24" as="geometry"/></mxCell>
+        <mxCell id="t3_2" value="2" style="rounded=0;fillColor=#FFFFFF;strokeColor=#475569;strokeWidth=0.8;fontSize=8.4;" vertex="1" parent="1"><mxGeometry x="646" y="130" width="28" height="24" as="geometry"/></mxCell>
+        <mxCell id="t3_3" value="x" style="rounded=0;fillColor=#FEF3E6;strokeColor=#E08E26;strokeWidth=1.0;fontSize=8.4;fontStyle=1;fontColor=#8A4B08;" vertex="1" parent="1"><mxGeometry x="674" y="130" width="28" height="24" as="geometry"/></mxCell>
+
+        <!-- Slot 3: G_{-1} -->
+        <mxCell id="t4_0" value="0" style="rounded=0;fillColor=#FFFFFF;strokeColor=#475569;strokeWidth=0.8;fontSize=8.4;" vertex="1" parent="1"><mxGeometry x="736" y="130" width="28" height="24" as="geometry"/></mxCell>
+        <mxCell id="t4_1" value="x" style="rounded=0;fillColor=#FEF3E6;strokeColor=#E08E26;strokeWidth=1.0;fontSize=8.4;fontStyle=1;fontColor=#8A4B08;" vertex="1" parent="1"><mxGeometry x="764" y="130" width="28" height="24" as="geometry"/></mxCell>
+        <mxCell id="t4_2" value="2" style="rounded=0;fillColor=#FFFFFF;strokeColor=#475569;strokeWidth=0.8;fontSize=8.4;" vertex="1" parent="1"><mxGeometry x="792" y="130" width="28" height="24" as="geometry"/></mxCell>
+        <mxCell id="t4_3" value="3" style="rounded=0;fillColor=#FFFFFF;strokeColor=#475569;strokeWidth=0.8;fontSize=8.4;" vertex="1" parent="1"><mxGeometry x="820" y="130" width="28" height="24" as="geometry"/></mxCell>
+
+        <!-- Restored G_all (with s0 drained) -->
+        <mxCell id="t5_0" value="drn" style="rounded=0;fillColor=#F1F5F9;strokeColor=#94A3B8;strokeWidth=0.8;fontSize=7.4;fontColor=#64748B;" vertex="1" parent="1"><mxGeometry x="892" y="130" width="28" height="24" as="geometry"/></mxCell>
+        <mxCell id="t5_1" value="1" style="rounded=0;fillColor=#EBF2FA;strokeColor=#2563A6;strokeWidth=0.8;fontSize=8.4;" vertex="1" parent="1"><mxGeometry x="920" y="130" width="28" height="24" as="geometry"/></mxCell>
+        <mxCell id="t5_2" value="2" style="rounded=0;fillColor=#EBF2FA;strokeColor=#2563A6;strokeWidth=0.8;fontSize=8.4;" vertex="1" parent="1"><mxGeometry x="948" y="130" width="28" height="24" as="geometry"/></mxCell>
+        <mxCell id="t5_3" value="3" style="rounded=0;fillColor=#EBF2FA;strokeColor=#2563A6;strokeWidth=0.8;fontSize=8.4;" vertex="1" parent="1"><mxGeometry x="976" y="130" width="28" height="24" as="geometry"/></mxCell>
+
+        <!-- ===== BOTTOM ROW: Observed Counterfactual Loss Waveform r_u(t) ===== -->
+        <!-- Clean chart frame -->
+        <mxCell id="wf_bg" value="" style="rounded=0;fillColor=#FAFAFC;strokeColor=#CBD5E1;strokeWidth=0.9;" vertex="1" parent="1">
+          <mxGeometry x="100" y="190" width="920" height="104" as="geometry"/>
+        </mxCell>
+        <!-- Baseline reference line -->
+        <mxCell id="wf_base" value="" style="endArrow=none;strokeColor=#94A3B8;strokeWidth=0.85;dashed=1;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="104" y="274" as="sourcePoint"/>
+            <mxPoint x="1016" y="274" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="lbl_base" value="background" style="text=1;fillColor=none;strokeColor=none;fontSize=7.8;fontStyle=2;fontColor=#64748B;align=left;spacingLeft=4;" vertex="1" parent="1"><mxGeometry x="104" y="275" width="76" height="15" as="geometry"/></mxCell>
+
+        <!-- Waveform step bars showing high loss in Stage 1 & healthy masks, SHARP DROP on Mask s0, low after drain! -->
+        <mxCell id="b_w0" value="" style="rounded=0;fillColor=#FDECEB;strokeColor=#D6453A;strokeWidth=1.1;" vertex="1" parent="1"><mxGeometry x="108" y="216" width="144" height="58" as="geometry"/></mxCell>
+        <mxCell id="b_w1" value="" style="rounded=0;fillColor=#FDECEB;strokeColor=#D6453A;strokeWidth=1.1;" vertex="1" parent="1"><mxGeometry x="304" y="206" width="110" height="68" as="geometry"/></mxCell>
+        <mxCell id="b_w2" value="" style="rounded=0;fillColor=#E8F3F3;strokeColor=#0E7C7B;strokeWidth=1.25;" vertex="1" parent="1"><mxGeometry x="450" y="264" width="110" height="10" as="geometry"/></mxCell>
+        <mxCell id="b_w3" value="" style="rounded=0;fillColor=#FDECEB;strokeColor=#D6453A;strokeWidth=1.1;" vertex="1" parent="1"><mxGeometry x="596" y="206" width="110" height="68" as="geometry"/></mxCell>
+        <mxCell id="b_w4" value="" style="rounded=0;fillColor=#FDECEB;strokeColor=#D6453A;strokeWidth=1.1;" vertex="1" parent="1"><mxGeometry x="742" y="206" width="110" height="68" as="geometry"/></mxCell>
+        <mxCell id="b_w5" value="" style="rounded=0;fillColor=#E8F3F3;strokeColor=#0E7C7B;strokeWidth=1.1;" vertex="1" parent="1"><mxGeometry x="884" y="264" width="128" height="10" as="geometry"/></mxCell>
+
+        <!-- Clean counterfactual contrast bracket Delta_{u,s0} -->
+        <mxCell id="br_top" value="" style="endArrow=none;strokeColor=#0E7C7B;strokeWidth=1.0;dashed=1;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="414" y="206" as="sourcePoint"/>
+            <mxPoint x="596" y="206" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="br_arr" value="Delta_{u,s0}" style="startArrow=classic;endArrow=classic;strokeColor=#0E7C7B;strokeWidth=1.4;fontSize=9.2;fontStyle=3;fontColor=#0B5958;labelBackgroundColor=#FAFAFC;labelOffsetX=42;labelOffsetY=0;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="505" y="208" as="sourcePoint"/>
+            <mxPoint x="505" y="262" as="targetPoint"/>
           </mxGeometry>
         </mxCell>
 
-        <!-- RIGHT PANEL: FANcY Fig. 4 style Time-Sequence Diagram with signature Peach (#FCE8D4) & Lime (#E4FCAC) phase bands! -->
-        <mxCell id="seq_title" value="(b) Time sequence of one Stage-1 trigger and randomized Stage-2 masking cycle" style="text=1;fillColor=none;strokeColor=none;fontSize=10.5;fontStyle=1;fontColor=#1A1A1A;" vertex="1" parent="1">
-          <mxGeometry x="458" y="332" width="560" height="24" as="geometry"/>
-        </mxCell>
-
-        <!-- Lifeline Headers -->
-        <mxCell id="lh_ctrl" value="controller" style="text=1;fillColor=none;strokeColor=none;fontSize=10.2;fontStyle=1;fontColor=#1A1A1A;" vertex="1" parent="1">
-          <mxGeometry x="530" y="10" width="90" height="20" as="geometry"/>
-        </mxCell>
-        <mxCell id="lh_tor" value="fixed-function ToR" style="text=1;fillColor=none;strokeColor=none;fontSize=10.2;fontStyle=1;fontColor=#1A1A1A;" vertex="1" parent="1">
-          <mxGeometry x="698" y="10" width="144" height="20" as="geometry"/>
-        </mxCell>
-        <mxCell id="lh_host" value="hosts (UEC / RoCE)" style="text=1;fillColor=none;strokeColor=none;fontSize=10.2;fontStyle=1;fontColor=#1A1A1A;" vertex="1" parent="1">
-          <mxGeometry x="874" y="10" width="146" height="20" as="geometry"/>
-        </mxCell>
-
-        <!-- Left Peach Phase Bands (Controller, FANcY Fig. 4 exact #FCE8D4!) -->
-        <mxCell id="pb1" value="" style="rounded=0;fillColor=#FCE8D4;strokeColor=none;" vertex="1" parent="1"><mxGeometry x="462" y="36" width="108" height="50" as="geometry"/></mxCell>
-        <mxCell id="pb2" value="" style="rounded=0;fillColor=#FCE8D4;strokeColor=none;" vertex="1" parent="1"><mxGeometry x="462" y="100" width="108" height="58" as="geometry"/></mxCell>
-        <mxCell id="pb3" value="" style="rounded=0;fillColor=#FCE8D4;strokeColor=none;" vertex="1" parent="1"><mxGeometry x="462" y="176" width="108" height="56" as="geometry"/></mxCell>
-        <mxCell id="pb4" value="" style="rounded=0;fillColor=#FCE8D4;strokeColor=none;" vertex="1" parent="1"><mxGeometry x="462" y="250" width="108" height="62" as="geometry"/></mxCell>
-
-        <!-- Right Lime Phase Bands (Hosts/ToR data plane, FANcY Fig. 4 exact #E4FCAC!) -->
-        <mxCell id="lb1" value="" style="rounded=0;fillColor=#E4FCAC;strokeColor=none;" vertex="1" parent="1"><mxGeometry x="916" y="42" width="108" height="54" as="geometry"/></mxCell>
-        <mxCell id="lb2" value="" style="rounded=0;fillColor=#E4FCAC;strokeColor=none;" vertex="1" parent="1"><mxGeometry x="916" y="114" width="108" height="68" as="geometry"/></mxCell>
-        <mxCell id="lb3" value="" style="rounded=0;fillColor=#E4FCAC;strokeColor=none;" vertex="1" parent="1"><mxGeometry x="916" y="198" width="108" height="54" as="geometry"/></mxCell>
-        <mxCell id="lb4" value="" style="rounded=0;fillColor=#E4FCAC;strokeColor=none;" vertex="1" parent="1"><mxGeometry x="916" y="266" width="108" height="46" as="geometry"/></mxCell>
-
-        <!-- Mini active-state yellow badges + italic labels inside bands (signature FANcY Fig. 4 look!) -->
-        <mxCell id="d1" value="" style="ellipse=1;fillColor=#FCE470;strokeColor=#222222;strokeWidth=0.9;" vertex="1" parent="1"><mxGeometry x="476" y="52" width="14" height="14" as="geometry"/></mxCell>
-        <mxCell id="dt1" value="passive&#10;LOO-2" style="text=1;fillColor=none;strokeColor=none;fontSize=8.6;fontStyle=2;fontColor=#444444;align=left;spacingLeft=2;" vertex="1" parent="1"><mxGeometry x="494" y="46" width="70" height="30" as="geometry"/></mxCell>
-
-        <mxCell id="d2" value="" style="ellipse=1;fillColor=#FCE470;strokeColor=#222222;strokeWidth=0.9;" vertex="1" parent="1"><mxGeometry x="476" y="120" width="14" height="14" as="geometry"/></mxCell>
-        <mxCell id="dt2" value="draw pi_u&#10;mask s" style="text=1;fillColor=none;strokeColor=none;fontSize=8.6;fontStyle=2;fontColor=#444444;align=left;spacingLeft=2;" vertex="1" parent="1"><mxGeometry x="494" y="113" width="70" height="32" as="geometry"/></mxCell>
-
-        <mxCell id="d3" value="" style="ellipse=1;fillColor=#FCE470;strokeColor=#222222;strokeWidth=0.9;" vertex="1" parent="1"><mxGeometry x="476" y="196" width="14" height="14" as="geometry"/></mxCell>
-        <mxCell id="dt3" value="wait T_eff&#10;collect r" style="text=1;fillColor=none;strokeColor=none;fontSize=8.6;fontStyle=2;fontColor=#444444;align=left;spacingLeft=2;" vertex="1" parent="1"><mxGeometry x="494" y="189" width="70" height="32" as="geometry"/></mxCell>
-
-        <mxCell id="d4" value="" style="ellipse=1;fillColor=#FCE470;strokeColor=#222222;strokeWidth=0.9;" vertex="1" parent="1"><mxGeometry x="476" y="272" width="14" height="14" as="geometry"/></mxCell>
-        <mxCell id="dt4" value="M7 IUT&#10;localize" style="text=1;fillColor=none;strokeColor=none;fontSize=8.6;fontStyle=2;fontColor=#444444;align=left;spacingLeft=2;" vertex="1" parent="1"><mxGeometry x="494" y="265" width="70" height="32" as="geometry"/></mxCell>
-
-        <!-- Right-side mini state labels -->
-        <mxCell id="rd1" value="" style="ellipse=1;fillColor=#FCE470;strokeColor=#222222;strokeWidth=0.9;" vertex="1" parent="1"><mxGeometry x="928" y="61" width="14" height="14" as="geometry"/></mxCell>
-        <mxCell id="rdt1" value="G_all&#10;0.00% chg" style="text=1;fillColor=none;strokeColor=none;fontSize=8.4;fontStyle=2;fontColor=#333333;align=left;spacingLeft=2;" vertex="1" parent="1"><mxGeometry x="945" y="54" width="76" height="30" as="geometry"/></mxCell>
-
-        <mxCell id="rd2" value="" style="ellipse=1;fillColor=#FCA8A4;strokeColor=#222222;strokeWidth=0.9;" vertex="1" parent="1"><mxGeometry x="928" y="140" width="14" height="14" as="geometry"/></mxCell>
-        <mxCell id="rdt2" value="discard&#10;T_settle" style="text=1;fillColor=none;strokeColor=none;fontSize=8.4;fontStyle=2;fontColor=#333333;align=left;spacingLeft=2;" vertex="1" parent="1"><mxGeometry x="945" y="133" width="76" height="30" as="geometry"/></mxCell>
-
-        <mxCell id="rd3" value="" style="ellipse=1;fillColor=#FCE470;strokeColor=#222222;strokeWidth=0.9;" vertex="1" parent="1"><mxGeometry x="928" y="218" width="14" height="14" as="geometry"/></mxCell>
-        <mxCell id="rdt3" value="count&#10;RTX-NACK" style="text=1;fillColor=none;strokeColor=none;fontSize=8.4;fontStyle=2;fontColor=#333333;align=left;spacingLeft=2;" vertex="1" parent="1"><mxGeometry x="945" y="211" width="76" height="30" as="geometry"/></mxCell>
-
-        <mxCell id="rd4" value="" style="ellipse=1;fillColor=#E4FCAC;strokeColor=#222222;strokeWidth=0.9;" vertex="1" parent="1"><mxGeometry x="928" y="282" width="14" height="14" as="geometry"/></mxCell>
-        <mxCell id="rdt4" value="restored&#10;G_all" style="text=1;fillColor=none;strokeColor=none;fontSize=8.4;fontStyle=2;fontColor=#333333;align=left;spacingLeft=2;" vertex="1" parent="1"><mxGeometry x="945" y="275" width="76" height="30" as="geometry"/></mxCell>
-
-        <!-- 3 Vertical Lifelines (thin crisp #444444 arrows pointing down, FANcY Fig. 4 style) -->
-        <mxCell id="ll1" value="" style="endArrow=classic;strokeColor=#444444;strokeWidth=0.95;" edge="1" parent="1">
+        <!-- Time axis arrow at very bottom -->
+        <mxCell id="t_axis" value="time t" style="endArrow=classic;strokeColor=#475569;strokeWidth=1.0;fontSize=8.6;fontStyle=2;fontColor=#475569;labelOffsetX=454;labelOffsetY=9;" edge="1" parent="1">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="575" y="34" as="sourcePoint"/>
-            <mxPoint x="575" y="322" as="targetPoint"/>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="ll2" value="" style="endArrow=classic;strokeColor=#444444;strokeWidth=0.95;" edge="1" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="770" y="34" as="sourcePoint"/>
-            <mxPoint x="770" y="322" as="targetPoint"/>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="ll3" value="" style="endArrow=classic;strokeColor=#444444;strokeWidth=0.95;" edge="1" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="912" y="34" as="sourcePoint"/>
-            <mxPoint x="912" y="322" as="targetPoint"/>
-          </mxGeometry>
-        </mxCell>
-
-        <!-- Message Exchange Arrows across Lifelines -->
-        <!-- 1. Hosts -> Controller: passive host telemetry -->
-        <mxCell id="m1" value="passive host stats (r_{u,d} spike)" style="endArrow=classic;strokeColor=#222222;strokeWidth=1.1;fontSize=8.8;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;labelOffsetY=-10;" edge="1" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="912" y="56" as="sourcePoint"/>
-            <mxPoint x="576" y="72" as="targetPoint"/>
-          </mxGeometry>
-        </mxCell>
-
-        <!-- 2. Controller -> ToR: atomic SAI pointer flip G_all -> G_{-s} -->
-        <mxCell id="m2" value="SAI pointer flip: G_{-pi(k)} (&lt;2 ms)" style="endArrow=classic;strokeColor=#FC9000;strokeWidth=1.45;fontSize=8.8;fontStyle=1;fontColor=#C96D00;labelBackgroundColor=#FFFFFF;labelOffsetY=-10;" edge="1" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="576" y="114" as="sourcePoint"/>
-            <mxPoint x="769" y="128" as="targetPoint"/>
-          </mxGeometry>
-        </mxCell>
-
-        <!-- 3. ToR -> Hosts: live traffic sprayed on S-1 spines (0.000x on s) -->
-        <mxCell id="m3" value="live spray (0.000x on s)" style="endArrow=classic;strokeColor=#0074B8;strokeWidth=1.1;fontSize=8.4;fontStyle=2;fontColor=#0074B8;labelBackgroundColor=#FFFFFF;labelOffsetY=-10;" edge="1" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="771" y="138" as="sourcePoint"/>
-            <mxPoint x="911" y="150" as="targetPoint"/>
-          </mxGeometry>
-        </mxCell>
-
-        <!-- Vertical ellipsis indicating S*n1 epochs (cleanly centered in left lane) -->
-        <mxCell id="dots" value=":&#10;(repeat S slots x n1=10 cycles)" style="text=1;fillColor=none;strokeColor=none;fontSize=8.0;fontStyle=2;fontColor=#555555;" vertex="1" parent="1">
-          <mxGeometry x="582" y="162" width="180" height="24" as="geometry"/>
-        </mxCell>
-
-        <!-- 4. Hosts -> Controller: effective-window net silent loss -->
-        <mxCell id="m4" value="net epoch loss Y_{u,d} (zero MIB on UEC)" style="endArrow=classic;strokeColor=#222222;strokeWidth=1.1;fontSize=8.6;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;labelOffsetY=-10;" edge="1" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="911" y="210" as="sourcePoint"/>
-            <mxPoint x="576" y="226" as="targetPoint"/>
-          </mxGeometry>
-        </mxCell>
-
-        <!-- 5. Controller -> ToR: restore G_all + report culprit -->
-        <mxCell id="m5" value="restore G_all + drain culprit" style="endArrow=classic;strokeColor=#009090;strokeWidth=1.35;fontSize=8.8;fontStyle=1;fontColor=#007A7A;labelBackgroundColor=#FFFFFF;labelOffsetY=-10;" edge="1" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="576" y="274" as="sourcePoint"/>
-            <mxPoint x="769" y="288" as="targetPoint"/>
+            <mxPoint x="100" y="322" as="sourcePoint"/>
+            <mxPoint x="1020" y="322" as="targetPoint"/>
           </mxGeometry>
         </mxCell>
       </root>

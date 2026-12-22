@@ -1,4 +1,4 @@
-# Trigger-then-Mask (`G_{-s}` + `LOO-2` + `M7`)
+﻿# Trigger-then-Mask (`G_{-s}` + `LOO-2` + `M7`)
 
 **Zero-P4 Counterfactual Gray-Failure Localization for Packet-Sprayed AI Fabrics (UEC / RoCEv2 / Fixed-Function SONiC)**
 
@@ -8,7 +8,7 @@ Modern AI training clusters deploy per-packet spraying (Ultra Ethernet **REPS**,
 
 ![Trigger-then-Mask Architecture](figures/fig_arch.png)
 
-### Controller FSM & Randomized Masking Timeline
+### Randomized Masking Timeline & Counterfactual Contrast
 ![Trigger-then-Mask Process Timeline](figures/fig_process.png)
 
 ### 4-Way Counterfactual Disambiguation (`G_{-s}`)
@@ -24,7 +24,7 @@ Modern AI training clusters deploy per-packet spraying (Ultra Ethernet **REPS**,
    - **Stage 1 (Passive, 0.00% overhead on `G_all`):** `LOO-2` row/column matrix filtering + two-sided TX/RX median-host spread gating passively isolates **99.2%** of single-host NIC faults and eliminates multi-downlink shadow triggers. On UEC trimming fabrics, net silent loss `max(0, RTX - NACK_trim)` requires **zero switch MIB polling**.
    - **Stage 2 (Triggered, 1.76 s fast path / 8.80 s unmodified 100 ms SONiC):** Suspect ToRs pre-install just `S + 1` plain unweighted ECMP groups (`G_all`, `G_{-0}`, ..., `G_{-(S-1)}`, `<0.4%` of Tomahawk's 8,192 ECMP groups) and execute randomized atomic pointer flips (`<2 ms` on Broadcom SONiC) to disambiguate **uplinks**, **downlinks**, **silent internal spine ASIC drops (`ifOut = ifIn`)**, and **host NICs**.
 3. **Formal `M7` Randomization & Scale-Invariant IUT Engine:**
-   Adversarial stress testing exposed finite-sample failures of standard Welch/permutation tests under left-skew `1/8` burst bombs (`97%` FAR) and `50%` Rademacher waves (`15.4%` FAR). **`M7`** combines **Hsu-Scheffe** `df = min(n1-1, n2-1)`, **Median-Peer** contrasts, **Exact `2^{n1}` Sign-Flips**, **Chung-Romano Studentized permutations**, and **Berger's scale-invariant Intersection-Union Test** to guarantee `<= 5%` FWER across exchangeability, Gaussian Behrens-Fisher heteroskedasticity, bursts, and global `1.9x–3.0x` loss shifts.
+   Adversarial stress testing exposed finite-sample failures of standard Welch/permutation tests under left-skew `1/8` burst bombs (`97%` FAR) and `50%` Rademacher waves (`15.4%` FAR). **`M7`** combines **Hsu-Scheffe** `df = min(n1-1, n2-1)`, **Median-Peer** contrasts, **Exact `2^{n1}` Sign-Flips**, **Chung-Romano Studentized permutations**, and **Berger's scale-invariant Intersection-Union Test** to guarantee `<= 5%` FWER across exchangeability, Gaussian Behrens-Fisher heteroskedasticity, bursts, and global `1.9xâ€“3.0x` loss shifts.
 
 ![Weight Cancellation Discovery](figures/fig1_cancellation.png)
 
@@ -37,10 +37,10 @@ All results below are backed by reproducible scripts and machine-readable datase
 ### 1. Packet-Level Collective, LLM Step, & RoCEv2 Overhead (140 `uet-htsim` runs, 0 RTOs)
 | Transport & Workload (`uet-htsim`) | Mode | CCT Slowdown vs. Static `G_all` | RTOs / Queue Drops |
 | :--- | :--- | :---: | :---: |
-| **UEC REPS / Bitmap+SLEEK** (75%–81% load, `S=8, 16`) | `G_{-s}` (`u0` / `ALL`) | **+0.00% – +0.09%** | **0 / 0** |
-| **4-Step Interleaved LLM Training** (1,600 flows, REPS / Bitmap) | `G_{-s}` (`u0` / `ALL`) | **+0.18% – +0.94%** | **0 / 0** |
-| **RoCEv2 + DCQCN + Lossless PFC** (36 runs, Go-Back-N & OOO/IRN) | `G_{-s}` (`5 ms` churn) | **-1.57% – +1.14%** | **0 RTOs (0 NACKs on IRN)** |
-| **100% Hard Bisection Saturation** (`S=16`) | `G_{-s}` (`u0`) | **+5.43% – +5.64%** (obeys `1/(S-1)` = 6.67%) | **0 / 0** |
+| **UEC REPS / Bitmap+SLEEK** (75%â€“81% load, `S=8, 16`) | `G_{-s}` (`u0` / `ALL`) | **+0.00% â€“ +0.09%** | **0 / 0** |
+| **4-Step Interleaved LLM Training** (1,600 flows, REPS / Bitmap) | `G_{-s}` (`u0` / `ALL`) | **+0.18% â€“ +0.94%** | **0 / 0** |
+| **RoCEv2 + DCQCN + Lossless PFC** (36 runs, Go-Back-N & OOO/IRN) | `G_{-s}` (`5 ms` churn) | **-1.57% â€“ +1.14%** | **0 RTOs (0 NACKs on IRN)** |
+| **100% Hard Bisection Saturation** (`S=16`) | `G_{-s}` (`u0`) | **+5.43% â€“ +5.64%** (obeys `1/(S-1)` = 6.67%) | **0 / 0** |
 
 ![Packet-Level Overhead](figures/fig2_overhead.png)
 
@@ -68,8 +68,8 @@ All results below are backed by reproducible scripts and machine-readable datase
 ![Literature Benchmark](figures/fig3_literature.png)
 
 ### 4. Scale, Ablation, 3-Tier Clos, & Sensitivity Curves
-- **20-Gate Canonical 2-Tier Suite (up to 512-link `16x16` Clos):** **100.0%** exact / **0.0%** FAR across single uplink/downlink/spine, 2 mixed faults, 3 simultaneous downlinks (`LOO-2` single pass), 2 same-leaf uplinks (peeling), 93% congestion, and 100 ms SONiC; **0.0%–2.5%** FAR across all 8 null/adversarial regimes.
-- **Hierarchical 3-Tier Clos (256 links, 1.76 s):** 0% healthy FAR, 4% `1.9x` FAR, **93%** ToR->Agg, **81%** Agg->ToR, **100%** Agg switch, **97%** Core switch, **57%–66%** Agg<->Core (`<=1%` FAR).
+- **20-Gate Canonical 2-Tier Suite (up to 512-link `16x16` Clos):** **100.0%** exact / **0.0%** FAR across single uplink/downlink/spine, 2 mixed faults, 3 simultaneous downlinks (`LOO-2` single pass), 2 same-leaf uplinks (peeling), 93% congestion, and 100 ms SONiC; **0.0%â€“2.5%** FAR across all 8 null/adversarial regimes.
+- **Hierarchical 3-Tier Clos (256 links, 1.76 s):** 0% healthy FAR, 4% `1.9x` FAR, **93%** ToR->Agg, **81%** Agg->ToR, **100%** Agg switch, **97%** Core switch, **57%â€“66%** Agg<->Core (`<=1%` FAR).
 - **Sensitivity Sweep:** Down to **0.02%** (`80%`) / **0.03%** (`100%`) on unmodified 100 ms SONiC, **0.0% FAR** up to burst length `B=32`, spine radix scaling to **`S=32`** (`92.5%` exact, `0.0%` FAR), and `100%` exact under `15 ms` SAI jitter.
 
 ![Parameter Sensitivity Curves](figures/fig4_sensitivity.png)
@@ -79,14 +79,14 @@ All results below are backed by reproducible scripts and machine-readable datase
 ## Repository Structure
 
 ```text
-├── diagrams/                  # Editable Draw.io XML diagrams (fig_arch, fig_process, fig_disambig) + PDF/PNG renderer
-├── figures/                   # Camera-ready PDF & 300-DPI PNG figures + Matplotlib generator
-├── sim/
-│   ├── clos/                  # Standalone Python Clos engine, M7+LOO-2, 5-way benchmarks, 3-tier Clos, & 172 adversarial proof audits
-│   └── htsim/                 # Surgical C++ patch for ultraethernet/uet-htsim (+731/-29 lines), topologies, & UEC/RoCEv2 runners
-├── hardware/
-│   └── cloudlab_sonic/        # Turnkey CloudLab Utah Dell S4048-ON / Mellanox MSN2410 SONiC ECMP flip & MIB benchmark kit
-└── results/                   # Machine-readable CSV datasets, verification summary, proof audit, & hardware prior-art audit
+â”œâ”€â”€ diagrams/                  # Editable Draw.io XML diagrams (fig_arch, fig_process, fig_disambig) + PDF/PNG renderer
+â”œâ”€â”€ figures/                   # Camera-ready PDF & 300-DPI PNG figures + Matplotlib generator
+â”œâ”€â”€ sim/
+â”‚   â”œâ”€â”€ clos/                  # Standalone Python Clos engine, M7+LOO-2, 5-way benchmarks, 3-tier Clos, & 172 adversarial proof audits
+â”‚   â””â”€â”€ htsim/                 # Surgical C++ patch for ultraethernet/uet-htsim (+731/-29 lines), topologies, & UEC/RoCEv2 runners
+â”œâ”€â”€ hardware/
+â”‚   â””â”€â”€ cloudlab_sonic/        # Turnkey CloudLab Utah Dell S4048-ON / Mellanox MSN2410 SONiC ECMP flip & MIB benchmark kit
+â””â”€â”€ results/                   # Machine-readable CSV datasets, verification summary, proof audit, & hardware prior-art audit
 ```
 
 ---
@@ -124,4 +124,4 @@ python hardware/cloudlab_sonic/bench_flip_latency.py --mode selftest
 ---
 
 ## License
-MIT License — see [`LICENSE`](LICENSE).
+MIT License â€” see [`LICENSE`](LICENSE).
