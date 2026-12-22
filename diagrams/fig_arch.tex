@@ -1,0 +1,217 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage{amsmath,amssymb}
+\usepackage[T1]{fontenc}
+\usepackage[scaled=0.92]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,shapes.geometric}
+
+% Cohesive muted publication palette
+\definecolor{cTeal}{HTML}{0E7C7B}
+\definecolor{cTealBg}{HTML}{EAF5F5}
+\definecolor{cBlue}{HTML}{2563A6}
+\definecolor{cBlueBg}{HTML}{ECF3FA}
+\definecolor{cAmber}{HTML}{D97706}
+\definecolor{cAmberBg}{HTML}{FEF4E6}
+\definecolor{cRed}{HTML}{C93B32}
+\definecolor{cRedBg}{HTML}{FDECEB}
+\definecolor{cInk}{HTML}{1E293B}
+\definecolor{cMute}{HTML}{64748B}
+\definecolor{cLine}{HTML}{CBD5E1}
+\definecolor{cPanel}{HTML}{F8FAFC}
+
+% Crisp custom vector network-switch pic (compact switch tile with forwarding arrows)
+\tikzset{
+  pics/sw/.style args={#1/#2/#3}{
+    code={
+      \draw[fill=#1, draw=#2, line width=0.75pt, rounded corners=1.5pt]
+        (-0.50,-0.22) rectangle (0.50,0.22);
+      \draw[#2, line width=0.5pt, opacity=0.45, -{Stealth[length=2.2pt,width=2pt]}]
+        (-0.34,0.09) -- (-0.14,-0.09);
+      \draw[#2, line width=0.5pt, opacity=0.45, -{Stealth[length=2.2pt,width=2pt]}]
+        (-0.34,-0.09) -- (-0.14,0.09);
+      \node[font=\scriptsize\bfseries, text=#2, anchor=west, inner sep=1pt] at (-0.10,0) {#3};
+    }
+  },
+  pics/rack/.style={
+    code={
+      \draw[fill=cPanel, draw=cMute, line width=0.65pt, rounded corners=1pt]
+        (-0.46,-0.16) rectangle (0.46,0.16);
+      \fill[cTeal] (-0.36,0.05) circle (1.1pt);
+      \fill[cBlue] (-0.36,-0.05) circle (1.1pt);
+      \draw[cMute, line width=0.45pt] (-0.24,0.05) -- (0.36,0.05);
+      \draw[cMute, line width=0.45pt] (-0.24,-0.05) -- (0.36,-0.05);
+    }
+  },
+  blk/.style={
+    draw=cInk, fill=white, rounded corners=2pt, line width=0.75pt,
+    align=center, font=\scriptsize, inner sep=4pt
+  },
+  arr/.style={-{Stealth[length=4.5pt,width=3.2pt]}, line width=0.8pt, draw=cInk, rounded corners=2pt},
+}
+
+\begin{document}
+\begin{tikzpicture}[font=\scriptsize, text=cInk]
+
+  % ==================== LEFT: PHYSICAL CLOS FABRIC ====================
+  \draw[fill=cPanel, draw=cLine, rounded corners=3pt, line width=0.7pt]
+    (-0.20,-0.78) rectangle (6.10,4.30);
+  \node[anchor=north west, font=\footnotesize\bfseries, text=cInk]
+    at (0.00,4.20) {Unmodified Fixed-Function Clos Fabric};
+  \node[anchor=north west, font=\tiny\itshape, text=cMute]
+    at (0.00,3.86) {0 P4 $\cdot$ 0 WCMP $\cdot$ 0 active probes};
+
+  % Spines
+  \coordinate (s0) at (0.80,3.12);
+  \coordinate (s1) at (2.20,3.12);
+  \coordinate (s2) at (3.60,3.12);
+  \coordinate (s3) at (5.00,3.12);
+
+  % Leaves (ToRs)
+  \coordinate (u0) at (1.10,1.45);
+  \coordinate (u1) at (2.95,1.45);
+  \coordinate (u2) at (4.80,1.45);
+
+  % GPU Host Racks
+  \coordinate (h0) at (1.10,0.28);
+  \coordinate (h1) at (2.95,0.28);
+  \coordinate (h2) at (4.80,0.28);
+
+  % Background mesh links (u1, u2)
+  \foreach \u in {u1,u2} {
+    \foreach \s in {s0,s1,s2,s3} {
+      \draw[cLine, line width=0.65pt] (\u) -- (\s);
+    }
+  }
+  % Active sprayed uplinks from suspect ToR u0 (G_{-0}: s1,s2,s3 active, s0 masked 0x)
+  \draw[cTeal, line width=1.05pt] (u0) -- (s1);
+  \draw[cTeal, line width=1.05pt] (u0) -- (s2);
+  \draw[cTeal, line width=1.05pt] (u0) -- (s3);
+  \draw[cRed, line width=1.15pt, densely dashed] (u0) -- node[left=2pt, font=\tiny\bfseries, text=cRed] {$0\times$} (s0);
+  \fill[cTeal] ($(u0)!0.48!(s1)$) circle (1.6pt);
+  \fill[cTeal] ($(u0)!0.55!(s2)$) circle (1.6pt);
+  \fill[cTeal] ($(u0)!0.42!(s3)$) circle (1.6pt);
+
+  % Host links
+  \foreach \u/\h in {u0/h0, u1/h1, u2/h2} {
+    \draw[cMute, line width=0.75pt] (\h) -- (\u);
+  }
+
+  % Switch & Rack Icons
+  \pic at (s0) {sw={cRedBg/cRed/$s_0$}};
+  \pic at (s1) {sw={cBlueBg/cBlue/$s_1$}};
+  \pic at (s2) {sw={cBlueBg/cBlue/$s_2$}};
+  \pic at (s3) {sw={cBlueBg/cBlue/$s_3$}};
+
+  \pic at (u0) {sw={cAmberBg/cAmber/$u_0$}};
+  \pic at (u1) {sw={white/cInk/$u_1$}};
+  \pic at (u2) {sw={white/cInk/$u_2$}};
+
+  \pic at (h0) {rack};
+  \pic at (h1) {rack};
+  \pic at (h2) {rack};
+  \node[font=\tiny, text=cMute, below=4pt] at (h0) {GPU hosts};
+  \node[font=\tiny, text=cMute, below=4pt] at (h1) {GPU hosts};
+  \node[font=\tiny, text=cMute, below=4pt] at (h2) {GPU hosts};
+
+  % Active ECMP tag below each ToR
+  \node[font=\tiny\bfseries, text=cAmber, fill=cAmberBg, draw=cAmber, line width=0.5pt,
+        rounded corners=1pt, inner sep=1.5pt] at (1.10,0.96) {$G_{-0}$};
+  \node[font=\tiny, text=cMute, fill=white, draw=cLine, line width=0.5pt,
+        rounded corners=1pt, inner sep=1.5pt] at (2.95,0.96) {$G_{\mathrm{all}}$};
+  \node[font=\tiny, text=cMute, fill=white, draw=cLine, line width=0.5pt,
+        rounded corners=1pt, inner sep=1.5pt] at (4.80,0.96) {$G_{\mathrm{all}}$};
+
+  % ==================== RIGHT TOP: STAGE 1 (PASSIVE) ====================
+  \draw[fill=cPanel, draw=cLine, rounded corners=3pt, line width=0.7pt]
+    (7.35,2.24) rectangle (14.95,4.30);
+  \node[anchor=north west, font=\footnotesize\bfseries, text=cInk]
+    at (7.52,4.22) {Stage 1: Passive Trigger};
+  \node[anchor=north east, font=\tiny\itshape, text=cMute]
+    at (14.80,4.20) {$0.00\%$ overhead on $G_{\mathrm{all}}$};
+
+  \node[blk, minimum width=1.92cm, minimum height=0.92cm] (net) at (8.55,3.20)
+    {\textbf{Net Loss}\\[-1pt]{\tiny $\mathrm{RTX}-\mathrm{NACK}_{\mathrm{trim}}$}\\[-1.5pt]{\tiny or \texttt{ifOutDiscards}}};
+
+  \node[blk, minimum width=2.05cm, minimum height=1.14cm, inner sep=2pt] (loo) at (11.10,3.20) {};
+  \node[font=\tiny\bfseries, anchor=north] at (loo.north) {\textsc{LOO-2} Matrix};
+  \begin{scope}[shift={(10.38,2.76)}]
+    \foreach \r in {0,1,2} {
+      \foreach \c in {0,1,2,3} {
+        \ifnum\c=1
+          \draw[fill=cRedBg, draw=cRed, line width=0.45pt] (\c*0.36,\r*0.23) rectangle ++(0.36,0.23);
+          \node[font=\tiny, text=cRed, inner sep=0pt] at (\c*0.36+0.18,\r*0.23+0.115) {$\times$};
+        \else\ifnum\c=3
+          \draw[fill=cRedBg, draw=cRed, line width=0.45pt] (\c*0.36,\r*0.23) rectangle ++(0.36,0.23);
+          \node[font=\tiny, text=cRed, inner sep=0pt] at (\c*0.36+0.18,\r*0.23+0.115) {$\times$};
+        \else
+          \draw[fill=cTealBg, draw=cMute, line width=0.4pt] (\c*0.36,\r*0.23) rectangle ++(0.36,0.23);
+        \fi\fi
+      }
+    }
+  \end{scope}
+
+  \node[blk, minimum width=1.68cm, minimum height=0.92cm] (gate) at (13.75,3.20)
+    {\textbf{Host Gate}\\[-1pt]{\tiny TX/RX median}};
+
+  \draw[arr] (net) -- (loo);
+  \draw[arr] (loo) -- (gate);
+  \node[font=\tiny\itshape, text=cMute, anchor=west] at (7.54,2.42)
+    {Healthy / 1-Host NIC $\Rightarrow$ stay on $G_{\mathrm{all}}$};
+
+  % ==================== RIGHT BOTTOM: STAGE 2 (COUNTERFACTUAL MASKING & M7) ====================
+  \draw[fill=cTealBg!55!white, draw=cTeal!55!white, rounded corners=3pt, line width=0.8pt]
+    (7.35,-0.78) rectangle (14.95,1.52);
+  % Place Stage 2 header cleanly over M7 + Culprit so vertical trigger arrow drops into bank.north unobstructed!
+  \node[anchor=north east, font=\footnotesize\bfseries, text=cTeal!85!black]
+    at (14.80,1.44) {Stage 2: Counterfactual Masking \& \textsc{M7}};
+
+  % Wide clean ECMP Masking box (zero overflow!)
+  \node[blk, draw=cAmber, fill=cAmberBg, minimum width=2.45cm, minimum height=1.22cm, inner sep=2pt] (bank) at (8.75,0.42) {};
+  \node[font=\tiny\bfseries, text=cAmber!85!black, anchor=north] at (bank.north) {Mask $\pi_u \sim \mathrm{Unif}(S_S)$};
+  \begin{scope}[shift={(8.24,-0.02)}]
+    % G_all row
+    \node[font=\tiny, text=cMute, anchor=east, inner sep=1pt] at (0.00,0.48) {$G_{\mathrm{all}}$};
+    \foreach \i in {0,1,2,3} {
+      \draw[fill=cBlueBg, draw=cBlue, line width=0.45pt] (0.05+\i*0.36,0.38) rectangle ++(0.36,0.20);
+      \node[font=\tiny, text=cBlue, inner sep=0pt] at (0.05+\i*0.36+0.18,0.48) {\i};
+    }
+    % G_{-0} row
+    \node[font=\tiny\bfseries, text=cAmber!85!black, anchor=east, inner sep=1pt] at (0.00,0.16) {$G_{-0}$};
+    \draw[fill=cRedBg, draw=cRed, line width=0.55pt] (0.05,0.06) rectangle ++(0.36,0.20);
+    \node[font=\tiny\bfseries, text=cRed, inner sep=0pt] at (0.05+0.18,0.16) {$\times$};
+    \foreach \i in {1,2,3} {
+      \draw[fill=cTealBg, draw=cTeal, line width=0.45pt] (0.05+\i*0.36,0.06) rectangle ++(0.36,0.20);
+      \node[font=\tiny, text=cTeal!85!black, inner sep=0pt] at (0.05+\i*0.36+0.18,0.16) {\i};
+    }
+  \end{scope}
+
+  % M7 Engine
+  \node[blk, draw=cTeal, fill=white, minimum width=1.96cm, minimum height=1.02cm] (m7) at (11.55,0.42)
+    {\textbf{\textsc{M7} IUT}\\[-1pt]{\tiny Hsu $\cdot$ Med $\cdot$ Sign}\\[-1.5pt]{\tiny Perm $\cdot$ Scale}};
+
+  % Culprit output
+  \node[blk, draw=cTeal, fill=white, minimum width=1.68cm, minimum height=1.02cm] (out) at (13.85,0.42)
+    {\textbf{Culprit}\\[-1pt]{\tiny Up / Dn / Spine}\\[-1.5pt]{\tiny or Host NIC}};
+
+  \draw[arr, draw=cTeal] (bank) -- node[above=1pt, font=\tiny\itshape, text=cTeal!85!black] {$\Delta_e$} (m7);
+  \draw[arr, draw=cTeal] (m7) -- (out);
+  \draw[arr, draw=cTeal, densely dashed] (out.south) -- ++(0,-0.32) -|
+    node[pos=0.25, below=1pt, font=\tiny\itshape, text=cTeal!85!black] {peel ($\alpha_2/2$) if multi-fault} (bank.south);
+
+  % ==================== CLEAN ORTHOGONAL INTER-PLANE BUSES ====================
+  % 1. Telemetry UP: Fabric hosts -> Stage 1 Net Loss
+  \draw[arr, draw=cBlue, line width=1.05pt]
+    (6.10,3.20) -- node[above=1pt, font=\tiny\itshape, text=cBlue] {telemetry} (net.west);
+
+  % 2. Stage 1 Trigger -> Stage 2 Permuter (cleanly centered in white corridor y=1.88!)
+  \draw[arr, draw=cAmber, line width=1.15pt]
+    (gate.south) -- (13.75,1.88) -- node[above=1pt, font=\tiny\bfseries, text=cAmber!90!black] {fabric trigger} (8.75,1.88) -- (bank.north);
+
+  % 3. Stage 2 SAI Pointer Flip -> Fixed-Function ToR (centered cleanly in corridor 6.10..7.35!)
+  \draw[arr, draw=cAmber, line width=1.15pt]
+    (bank.west) -- node[pos=0.58, above=1pt, font=\tiny\bfseries, text=cAmber!90!black] {SAI flip}
+                   node[pos=0.58, below=1pt, font=\tiny\itshape, text=cAmber!80!black] {$G_{\mathrm{all}}\!\leftrightarrow\!G_{-s}$} (6.10,0.42);
+
+\end{tikzpicture}
+\end{document}

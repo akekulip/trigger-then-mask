@@ -1,0 +1,163 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage{amsmath,amssymb}
+\usepackage[T1]{fontenc}
+\usepackage[scaled=0.92]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{arrows.meta,calc,patterns}
+
+\definecolor{cTeal}{HTML}{0E7C7B}
+\definecolor{cTealBg}{HTML}{EAF5F5}
+\definecolor{cBlue}{HTML}{2563A6}
+\definecolor{cBlueBg}{HTML}{ECF3FA}
+\definecolor{cAmber}{HTML}{D97706}
+\definecolor{cAmberBg}{HTML}{FEF4E6}
+\definecolor{cRed}{HTML}{C93B32}
+\definecolor{cRedBg}{HTML}{FDECEB}
+\definecolor{cInk}{HTML}{1E293B}
+\definecolor{cMute}{HTML}{64748B}
+\definecolor{cLine}{HTML}{CBD5E1}
+
+\begin{document}
+\begin{tikzpicture}[font=\scriptsize, text=cInk]
+
+  % Shared horizontal coordinate mapping: x in [0, 12.6] cm
+  % Stage 1: [0, 2.2]
+  % Trigger t1: x = 2.2
+  % Slot 0 (mask s2): [2.2, 4.4]  (settle [2.2, 2.62], eff [2.62, 4.4])
+  % Slot 1 (mask s0 FAULT): [4.4, 6.6] (settle [4.4, 4.82], eff [4.82, 6.6])
+  % Slot 2 (mask s3): [6.6, 8.8]  (settle [6.6, 7.02], eff [7.02, 8.8])
+  % Slot 3 (mask s1): [8.8, 11.0] (settle [8.8, 9.22], eff [9.22, 11.0])
+  % Restore/Drain: [11.0, 12.6]
+
+  % Left track labels
+  \node[anchor=east, align=right, font=\scriptsize\bfseries, text=cInk] at (-0.25, 3.65) {Schedule};
+  \node[anchor=east, align=right, font=\scriptsize\bfseries, text=cInk] at (-0.25, 2.75) {ToR $u_0$\\ECMP};
+
+  % ===== TRACK 1: SCHEDULE & RANDOMIZED SLOTS =====
+  \node[font=\scriptsize\bfseries, text=cTeal!85!black] at (6.6, 4.22)
+    {Stage 2: Randomized Cycle $c \in \{1,\dots,n_1\}$ ($\pi_{u_0} = [s_2,\, s_0,\, s_3,\, s_1]$)};
+
+  % Stage 1 block
+  \draw[fill=cBlueBg, draw=cBlue, line width=0.75pt] (0.0,3.35) rectangle (2.2,3.95);
+  \node[font=\scriptsize\bfseries, text=cBlue] at (1.1,3.65) {Stage 1 ($G_{\mathrm{all}}$)};
+
+  % 4 randomized slots with T_settle guard strips
+  \foreach \x/\lbl/\bg/\ec in {%
+    2.2/{Mask $s_2$ ($T_{\mathrm{eff}}$)}/white/cInk,%
+    4.4/{Mask $s_0$ ($T_{\mathrm{eff}}$)}/cTealBg/cTeal,%
+    6.6/{Mask $s_3$ ($T_{\mathrm{eff}}$)}/white/cInk,%
+    8.8/{Mask $s_1$ ($T_{\mathrm{eff}}$)}/white/cInk%
+  }{
+    \draw[fill=cAmberBg, draw=cAmber, line width=0.65pt] (\x,3.35) rectangle (\x+0.42,3.95);
+    \draw[fill=\bg, draw=\ec, line width=0.75pt] (\x+0.42,3.35) rectangle (\x+2.20,3.95);
+    \node[font=\scriptsize, text=\ec] at (\x+1.31,3.65) {\lbl};
+  }
+  % Restore block
+  \draw[fill=cTealBg, draw=cTeal, line width=0.75pt] (11.0,3.35) rectangle (12.6,3.95);
+  \node[font=\scriptsize\bfseries, text=cTeal!85!black, align=center] at (11.8,3.65) {\textsc{M7} $\to$\\drain $s_0$};
+
+  % Guard bracket label under first T_settle
+  \draw[cAmber, line width=0.65pt] (2.2,3.30) -- (2.2,3.22) -- (2.62,3.22) -- (2.62,3.30);
+  \node[font=\tiny\itshape, text=cAmber!90!black, anchor=west] at (2.68,3.20) {$T_{\mathrm{settle}}$ (discard)};
+
+  % ===== TRACK 2: ALIGNED ACTIVE ToR ECMP SLOTS =====
+  % Helper macro: draw 4-slot ECMP strip centered at x0, masking index m (-1 = none, 9 = drain 0)
+  \newcommand{\ecmpstrip}[3]{% #1=xleft, #2=masked_idx, #3=accent
+    \foreach \k in {0,1,2,3} {
+      \pgfmathsetmacro{\bx}{#1 + \k*0.38}
+      \ifnum\k=#2
+        \draw[fill=cRedBg, draw=cRed, line width=0.7pt] (\bx,2.55) rectangle ++(0.38,0.36);
+        \node[font=\tiny\bfseries, text=cRed] at (\bx+0.19,2.73) {$\times$};
+      \else
+        \draw[fill=#3, draw=cInk!70!white, line width=0.55pt] (\bx,2.55) rectangle ++(0.38,0.36);
+        \node[font=\tiny, text=cInk] at (\bx+0.19,2.73) {\k};
+      \fi
+    }
+  }
+  \ecmpstrip{0.34}{-1}{cBlueBg}
+  \ecmpstrip{2.75}{2}{white}
+  \ecmpstrip{4.95}{0}{cTealBg}
+  \ecmpstrip{7.15}{3}{white}
+  \ecmpstrip{9.35}{1}{white}
+  % Restored (s0 drained)
+  \draw[fill=cLine!40!white, draw=cMute, line width=0.55pt] (11.04,2.55) rectangle ++(0.38,0.36);
+  \node[font=\tiny, text=cMute] at (11.23,2.73) {--};
+  \foreach \k in {1,2,3} {
+    \pgfmathsetmacro{\bx}{11.04 + \k*0.38}
+    \draw[fill=cBlueBg, draw=cBlue, line width=0.55pt] (\bx,2.55) rectangle ++(0.38,0.36);
+    \node[font=\tiny, text=cBlue] at (\bx+0.19,2.73) {\k};
+  }
+
+  % ===== TRACK 3: REAL PLOTTED COUNTERFACTUAL LOSS TIME-SERIES (PGFPLOTS!) =====
+  \begin{axis}[
+    at={(0,0)}, anchor=south west,
+    width=12.6cm, height=2.25cm,
+    scale only axis,
+    xmin=0, xmax=12.6,
+    ymin=0, ymax=0.145,
+    ylabel={Net Loss $r_{u_0}(t)$ (\%)},
+    xlabel={Time $t$},
+    xlabel style={font=\scriptsize, yshift=2pt},
+    ylabel style={font=\scriptsize, yshift=-2pt},
+    ytick={0, 0.05, 0.10},
+    yticklabels={0.00, 0.05, 0.10},
+    xtick={2.2, 4.4, 6.6, 8.8, 11.0},
+    xticklabels={$t_1$, , , , $t_{\mathrm{end}}$},
+    tick label style={font=\tiny},
+    tick style={line width=0.55pt, color=cInk},
+    axis line style={line width=0.7pt, color=cInk},
+    ymajorgrids=true,
+    grid style={dotted, color=cLine},
+    clip=false
+  ]
+    % Shaded T_settle discard bands inside the time-series plot!
+    \foreach \xs in {2.2, 4.4, 6.6, 8.8} {
+      \addplot[draw=none, fill=cAmberBg, opacity=0.85]
+        coordinates {(\xs,0) (\xs+0.42,0) (\xs+0.42,0.145) (\xs,0.145)} \closedcycle;
+    }
+    % Shaded Mask-s0 counterfactual drop region
+    \addplot[draw=none, fill=cTealBg, opacity=0.75]
+      coordinates {(4.82,0) (6.60,0) (6.60,0.145) (4.82,0.145)} \closedcycle;
+
+    % Background baseline reference line (0.01% = 100 ppm bg)
+    \addplot[dashed, color=cMute, line width=0.6pt] coordinates {(0,0.010) (12.6,0.010)};
+
+    % Realistic fluctuating silent loss rate trace r_{u0}(t):
+    % Stage 1 (G_all, 1/4 share on 0.4% fault = ~0.10% + 0.01% bg -> ~0.095%)
+    % Stage 2 healthy masks (1/3 share on fault -> ~0.118%!)
+    % Stage 2 Mask s0 (0x share on fault -> drops cleanly to 0.010% bg!)
+    % Restored/drained -> stays at 0.010% bg!
+    \addplot[color=cRed, line width=1.15pt, mark=*, mark size=1.1pt, mark options={fill=cRed}]
+      coordinates {
+        (0.15,0.091) (0.50,0.098) (0.85,0.088) (1.20,0.096) (1.55,0.093) (1.95,0.099)
+        (2.40,0.108) (2.80,0.119) (3.15,0.114) (3.55,0.123) (3.95,0.117) (4.30,0.121)
+        (4.60,0.052)
+      };
+    \addplot[color=cTeal, line width=1.25pt, mark=*, mark size=1.15pt, mark options={fill=cTeal}]
+      coordinates {
+        (4.60,0.052) (4.95,0.012) (5.30,0.009) (5.70,0.011) (6.10,0.010) (6.48,0.012)
+      };
+    \addplot[color=cRed, line width=1.15pt, mark=*, mark size=1.1pt, mark options={fill=cRed}]
+      coordinates {
+        (6.48,0.012) (6.82,0.068) (7.18,0.121) (7.55,0.115) (7.95,0.124) (8.35,0.118) (8.68,0.116)
+        (9.02,0.119) (9.40,0.117) (9.80,0.122) (10.20,0.114) (10.60,0.120) (10.90,0.116)
+      };
+    \addplot[color=cTeal, line width=1.2pt, mark=*, mark size=1.1pt, mark options={fill=cTeal}]
+      coordinates {
+        (10.90,0.116) (11.20,0.013) (11.55,0.010) (11.95,0.011) (12.40,0.009)
+      };
+
+    % Peer mean dashed reference + crisp Delta_{u0,s0} double arrow
+    \draw[densely dashed, cTeal, line width=0.75pt] (axis cs:4.40,0.119) -- (axis cs:6.80,0.119);
+    \draw[{Stealth[length=3.8pt]}-{Stealth[length=3.8pt]}, cTeal, line width=1.05pt]
+      (axis cs:5.70,0.015) -- node[right=2pt, font=\scriptsize\bfseries, text=cTeal!85!black, fill=cTealBg, inner sep=1pt] {$\Delta_{u_0,s_0}$} (axis cs:5.70,0.116);
+  \end{axis}
+
+  % Trigger vertical dashed line spanning full figure height (TikZ cm coordinates!)
+  \draw[cAmber, densely dashed, line width=0.95pt] (2.2,0) -- (2.2,4.05);
+
+\end{tikzpicture}
+\end{document}

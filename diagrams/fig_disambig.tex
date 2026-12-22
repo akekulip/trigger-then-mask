@@ -1,0 +1,134 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage{amsmath,amssymb}
+\usepackage[T1]{fontenc}
+\usepackage[scaled=0.92]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc}
+
+\definecolor{cTeal}{HTML}{0E7C7B}
+\definecolor{cTealBg}{HTML}{EAF5F5}
+\definecolor{cBlue}{HTML}{2563A6}
+\definecolor{cBlueBg}{HTML}{ECF3FA}
+\definecolor{cAmber}{HTML}{D97706}
+\definecolor{cAmberBg}{HTML}{FEF4E6}
+\definecolor{cRed}{HTML}{C93B32}
+\definecolor{cRedBg}{HTML}{FDECEB}
+\definecolor{cInk}{HTML}{1E293B}
+\definecolor{cMute}{HTML}{64748B}
+\definecolor{cLine}{HTML}{CBD5E1}
+\definecolor{cPanel}{HTML}{F8FAFC}
+
+\tikzset{
+  pics/msw/.style args={#1/#2/#3}{
+    code={
+      \draw[fill=#1, draw=#2, line width=0.7pt, rounded corners=1.2pt]
+        (-0.34,-0.15) rectangle (0.34,0.15);
+      \node[font=\tiny\bfseries, text=#2, inner sep=0pt] at (0,0) {#3};
+    }
+  },
+}
+
+% Draw a crisp 3x3 contrast signature matrix Delta(s0)
+% Args: #1=x0, #2=y0, #3=active list of "r/c" pairs (0-indexed from top-left)
+\newcommand{\sigmat}[3]{
+  \begin{scope}[shift={(#1,#2)}]
+    % Col labels
+    \node[font=\tiny, text=cMute] at (0.28, 1.56) {$d_0$};
+    \node[font=\tiny, text=cMute] at (0.84, 1.56) {$d_1$};
+    \node[font=\tiny, text=cMute] at (1.40, 1.56) {$d_2$};
+    % Row labels
+    \node[font=\tiny, text=cMute, anchor=east] at (-0.04, 1.18) {$u_0$};
+    \node[font=\tiny, text=cMute, anchor=east] at (-0.04, 0.72) {$u_1$};
+    \node[font=\tiny, text=cMute, anchor=east] at (-0.04, 0.26) {$u_2$};
+    % Base grid
+    \foreach \r in {0,1,2} {
+      \foreach \c in {0,1,2} {
+        \pgfmathsetmacro{\yy}{(2-\r)*0.46}
+        \pgfmathsetmacro{\xx}{\c*0.56}
+        \ifnum\r=\c
+          \draw[fill=cPanel, draw=cLine, line width=0.5pt] (\xx,\yy) rectangle ++(0.56,0.46);
+          \node[font=\tiny, text=cLine] at (\xx+0.28,\yy+0.23) {--};
+        \else
+          \draw[fill=white, draw=cLine, line width=0.5pt] (\xx,\yy) rectangle ++(0.56,0.46);
+          \node[font=\tiny, text=cMute] at (\xx+0.28,\yy+0.23) {$0$};
+        \fi
+      }
+    }
+    % Active positive-contrast cells
+    \foreach \r/\c in {#3} {
+      \pgfmathsetmacro{\yy}{(2-\r)*0.46}
+      \pgfmathsetmacro{\xx}{\c*0.56}
+      \draw[fill=cTeal, draw=cTeal!80!black, line width=0.6pt] (\xx,\yy) rectangle ++(0.56,0.46);
+      \node[font=\scriptsize\bfseries, text=white] at (\xx+0.28,\yy+0.23) {$+$};
+    }
+    % Crisp outer frame
+    \draw[draw=cInk!70!white, line width=0.65pt] (0,0) rectangle (1.68,1.38);
+  \end{scope}
+}
+
+\begin{document}
+\begin{tikzpicture}[font=\scriptsize, text=cInk]
+
+  \foreach \idx/\xoff/\title/\siglbl in {
+    0/0.0/{(a) Uplink ($u_0 \to s_0$)}/{Row $u_0$},
+    1/3.45/{(b) Downlink ($s_0 \to d_1$)}/{Column $d_1$},
+    2/6.90/{(c) Internal Spine $s_0$}/{Full fabric},
+    3/10.35/{(d) Host NIC ($u_0$)}/{Null ($\Delta = 0$)}
+  }{
+    \draw[fill=cPanel, draw=cLine, rounded corners=2.5pt, line width=0.65pt]
+      (\xoff,0) rectangle (\xoff+3.10,4.22);
+    \node[font=\scriptsize\bfseries, text=cInk] at (\xoff+1.55,-0.28) {\title};
+    \node[font=\tiny\bfseries, text=cTeal!85!black] at (\xoff+1.55,1.98) {$\Delta(s_0)$: \siglbl};
+  }
+
+  % ===== (a) Uplink u0 -> s0 =====
+  \begin{scope}[shift={(0.0,0)}]
+    \coordinate (s0) at (1.00,3.82); \coordinate (s1) at (2.10,3.82);
+    \coordinate (u0) at (0.62,2.78); \coordinate (u1) at (1.55,2.78); \coordinate (u2) at (2.48,2.78);
+    \foreach \u in {u0,u1,u2} {\foreach \s in {s0,s1} {\draw[cLine, line width=0.65pt] (\u)--(\s);}}
+    \draw[cRed, line width=1.35pt] (u0)--(s0);
+    \node[font=\scriptsize\bfseries, text=cRed, fill=cPanel, inner sep=0.5pt] at ($(u0)!0.52!(s0)$) {$\times$};
+    \pic at (s0) {msw={cAmberBg/cAmber/$s_0$}}; \pic at (s1) {msw={cBlueBg/cBlue/$s_1$}};
+    \pic at (u0) {msw={white/cInk/$u_0$}}; \pic at (u1) {msw={white/cMute/$u_1$}}; \pic at (u2) {msw={white/cMute/$u_2$}};
+    \sigmat{0.82}{0.18}{0/1, 0/2}
+  \end{scope}
+
+  % ===== (b) Downlink s0 -> d1 =====
+  \begin{scope}[shift={(3.45,0)}]
+    \coordinate (s0) at (1.00,3.82); \coordinate (s1) at (2.10,3.82);
+    \coordinate (u0) at (0.62,2.78); \coordinate (u1) at (1.55,2.78); \coordinate (u2) at (2.48,2.78);
+    \foreach \u in {u0,u1,u2} {\foreach \s in {s0,s1} {\draw[cLine, line width=0.65pt] (\u)--(\s);}}
+    \draw[cRed, line width=1.35pt] (s0)--(u1);
+    \node[font=\scriptsize\bfseries, text=cRed, fill=cPanel, inner sep=0.5pt] at ($(s0)!0.48!(u1)$) {$\times$};
+    \pic at (s0) {msw={cAmberBg/cAmber/$s_0$}}; \pic at (s1) {msw={cBlueBg/cBlue/$s_1$}};
+    \pic at (u0) {msw={white/cMute/$u_0$}}; \pic at (u1) {msw={white/cInk/$d_1$}}; \pic at (u2) {msw={white/cMute/$u_2$}};
+    \sigmat{0.82}{0.18}{0/1, 2/1}
+  \end{scope}
+
+  % ===== (c) Internal Spine s0 =====
+  \begin{scope}[shift={(6.90,0)}]
+    \coordinate (s0) at (1.00,3.82); \coordinate (s1) at (2.10,3.82);
+    \coordinate (u0) at (0.62,2.78); \coordinate (u1) at (1.55,2.78); \coordinate (u2) at (2.48,2.78);
+    \foreach \u in {u0,u1,u2} {\draw[cLine, line width=0.65pt] (\u)--(s1);}
+    \foreach \u in {u0,u1,u2} {\draw[cRed, line width=0.85pt, densely dashed] (\u)--(s0);}
+    \pic at (s0) {msw={cRedBg/cRed/$s_0\,\times$}}; \pic at (s1) {msw={cBlueBg/cBlue/$s_1$}};
+    \pic at (u0) {msw={white/cInk/$u_0$}}; \pic at (u1) {msw={white/cInk/$u_1$}}; \pic at (u2) {msw={white/cInk/$u_2$}};
+    \sigmat{0.82}{0.18}{0/1, 0/2, 1/0, 1/2, 2/0, 2/1}
+  \end{scope}
+
+  % ===== (d) Host NIC (u0) =====
+  \begin{scope}[shift={(10.35,0)}]
+    \coordinate (s0) at (1.00,3.82); \coordinate (s1) at (2.10,3.82);
+    \coordinate (u0) at (0.62,3.02); \coordinate (u1) at (1.55,3.02); \coordinate (u2) at (2.48,3.02);
+    \foreach \u in {u0,u1,u2} {\foreach \s in {s0,s1} {\draw[cLine, line width=0.65pt] (\u)--(\s);}}
+    \draw[cRed, line width=1.15pt] (u0) -- (0.62,2.52);
+    \pic at (s0) {msw={cBlueBg/cBlue/$s_0$}}; \pic at (s1) {msw={cBlueBg/cBlue/$s_1$}};
+    \pic at (u0) {msw={white/cInk/$u_0$}}; \pic at (u1) {msw={white/cMute/$u_1$}}; \pic at (u2) {msw={white/cMute/$u_2$}};
+    \draw[fill=cRedBg, draw=cRed, line width=0.7pt, rounded corners=1pt] (0.24,2.30) rectangle (1.00,2.55);
+    \node[font=\tiny\bfseries, text=cRed] at (0.62,2.425) {NIC $\times$};
+    \sigmat{0.82}{0.18}{}
+  \end{scope}
+
+\end{tikzpicture}
+\end{document}

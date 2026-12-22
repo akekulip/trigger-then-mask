@@ -109,8 +109,7 @@ python sim/clos/run_suite3c_3tier_dynamic.py
 # 4. Step-by-step M7+LOO-2 ablation & 33-point sensitivity sweep
 python sim/clos/run_suite3d_ablation_sensitivity.py
 
-# 5. Re-render editable Draw.io diagrams & publication figures
-python diagrams/render_drawio_to_pdf.py
+# 5. Re-render publication evaluation figures (TikZ sources in diagrams/ compile via pdflatex)
 python figures/generate_paper_figures.py
 
 # 6. Loopback self-test of the SONiC atomic ECMP flip microbenchmark harness
