@@ -8,6 +8,12 @@ Modern AI training clusters deploy per-packet spraying (Ultra Ethernet **REPS**,
 
 ![Trigger-then-Mask Architecture](figures/fig_arch.png)
 
+### Controller FSM & Randomized Masking Timeline
+![Trigger-then-Mask Process Timeline](figures/fig_process.png)
+
+### 4-Way Counterfactual Disambiguation (`G_{-s}`)
+![4-Way Disambiguation](figures/fig_disambig.png)
+
 ---
 
 ## Key Contributions & Discoveries
@@ -73,7 +79,7 @@ All results below are backed by reproducible scripts and machine-readable datase
 ## Repository Structure
 
 ```text
-├── diagrams/                  # Editable Draw.io XML diagrams (fig_arch.drawio, fig_disambig.drawio) + PDF/PNG renderer
+├── diagrams/                  # Editable Draw.io XML diagrams (fig_arch, fig_process, fig_disambig) + PDF/PNG renderer
 ├── figures/                   # Camera-ready PDF & 300-DPI PNG figures + Matplotlib generator
 ├── sim/
 │   ├── clos/                  # Standalone Python Clos engine, M7+LOO-2, 5-way benchmarks, 3-tier Clos, & 172 adversarial proof audits

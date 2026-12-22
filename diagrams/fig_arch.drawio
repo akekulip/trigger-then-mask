@@ -1,86 +1,165 @@
-<mxfile host="app.diagrams.net" modified="2026-12-22T18:50:00.000Z" agent="Trigger-then-Mask" version="24.7.17" type="device">
-  <diagram id="arch-pipeline" name="Trigger-then-Mask System Architecture">
-    <mxGraphModel dx="1200" dy="520" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1180" pageHeight="430" math="0" shadow="0">
+<mxfile host="app.diagrams.net" modified="2026-12-22T19:08:00.000Z" agent="Trigger-then-Mask" version="24.7.17" type="device">
+  <diagram id="arch-fancy" name="Trigger-then-Mask Architecture (FANcY Style)">
+    <mxGraphModel dx="1140" dy="460" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1060" pageHeight="415" math="0" shadow="0">
       <root>
         <mxCell id="0"/>
         <mxCell id="1" parent="0"/>
 
-        <!-- Outer Stage Containers -->
-        <mxCell id="grp_s1" value="STAGE 1: Passive Trigger (0.00% Overhead on G_all)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEF5FB;strokeColor=#0072B2;strokeWidth=1.8;dashed=1;verticalAlign=top;fontStyle=1;fontSize=11;fontColor=#1B365D;spacingTop=6;" vertex="1" parent="1">
-          <mxGeometry x="15" y="18" width="490" height="395" as="geometry"/>
+        <!-- Top stacked control-plane diagnosis report (direct nod to FANcY Fig. 1!) -->
+        <mxCell id="rep_bg2" value="" style="rounded=0;fillColor=#FFFFFF;strokeColor=#009090;strokeWidth=1.0;" vertex="1" parent="1">
+          <mxGeometry x="668" y="8" width="256" height="46" as="geometry"/>
         </mxCell>
-        <mxCell id="grp_s2" value="STAGE 2: Counterfactual Masking &amp; M7 (1.76 s Fast / 8.80 s Stock SONiC)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EDF8F3;strokeColor=#009E73;strokeWidth=1.8;dashed=1;verticalAlign=top;fontStyle=1;fontSize=11;fontColor=#0B5345;spacingTop=6;" vertex="1" parent="1">
-          <mxGeometry x="580" y="18" width="585" height="395" as="geometry"/>
+        <mxCell id="rep_bg1" value="" style="rounded=0;fillColor=#FFFFFF;strokeColor=#009090;strokeWidth=1.0;" vertex="1" parent="1">
+          <mxGeometry x="662" y="13" width="256" height="46" as="geometry"/>
         </mxCell>
-
-        <!-- Stage 1 Boxes -->
-        <mxCell id="b_hosts" value="Host NIC Telemetry&#10;(src_leaf u, dst_leaf d, host h)&#10;New pkts, RTX, NACK_trim" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1B365D;strokeWidth=1.4;fontStyle=1;fontSize=11;fontColor=#1B365D;" vertex="1" parent="1">
-          <mxGeometry x="40" y="65" width="205" height="72" as="geometry"/>
+        <mxCell id="rep_main" value="Gray failure localized (p_IUT = 0.0039)&#10;[@tor0 -&gt; spine0] 0.1% silent loss&#10;[@spine0 ASIC] 0.1% drop (ifOut=ifIn)" style="rounded=0;fillColor=#FFFFFF;strokeColor=#009090;strokeWidth=1.15;fontSize=9.2;fontColor=#007A7A;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="656" y="18" width="256" height="46" as="geometry"/>
         </mxCell>
-
-        <mxCell id="b_cong" value="Congestion Removal&#10;• UEC: Host (RTX - NACK_trim)&#10;  [ZERO Switch MIB Polling!]&#10;• RoCE/NoTrim: ifOutDiscards" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF8EC;strokeColor=#E69F00;strokeWidth=1.4;fontSize=10.5;fontColor=#333333;" vertex="1" parent="1">
-          <mxGeometry x="40" y="168" width="205" height="82" as="geometry"/>
+        <mxCell id="lbl_cp" value="to operator /&#10;auto-drain" style="text=1;fillColor=none;strokeColor=none;fontSize=9.2;fontStyle=2;fontColor=#007A7A;align=left;spacingLeft=2;" vertex="1" parent="1">
+          <mxGeometry x="932" y="18" width="110" height="34" as="geometry"/>
         </mxCell>
 
-        <mxCell id="b_loo" value="LOO-2 Leaf-Pair Matrix Filter&#10;Drop top-2 excess cols/rows&#10;Eliminates multi-downlink&#10;shadow triggers" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0072B2;strokeWidth=1.5;fontSize=10.5;fontColor=#1B365D;" vertex="1" parent="1">
-          <mxGeometry x="285" y="65" width="205" height="82" as="geometry"/>
+        <!-- Clean borderless light-gray system plane (FANcY Fig. 1 Switch container aesthetic) -->
+        <mxCell id="bg_s1" value="" style="rounded=0;fillColor=#F3F6F9;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="16" y="84" width="464" height="304" as="geometry"/>
+        </mxCell>
+        <mxCell id="bg_s2" value="" style="rounded=0;fillColor=#F3F6F9;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="518" y="84" width="526" height="304" as="geometry"/>
         </mxCell>
 
-        <mxCell id="b_spread" value="TX + RX Median-Host Gate&#10;Median host excess on leaf u / d&#10;Isolates 99.2% of 1-Host NIC&#10;faults passively" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0072B2;strokeWidth=1.5;fontSize=10.5;fontColor=#1B365D;" vertex="1" parent="1">
-          <mxGeometry x="285" y="178" width="205" height="82" as="geometry"/>
+        <!-- Clean italic plane headers right above gray planes (FANcY Fig. 1 style) -->
+        <mxCell id="hdr_s1" value="Stage 1: Passive Trigger  (0.00% overhead on G_all)" style="text=1;fillColor=none;strokeColor=none;fontSize=10.5;fontStyle=1;fontColor=#1A1A1A;align=left;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="18" y="64" width="380" height="20" as="geometry"/>
+        </mxCell>
+        <mxCell id="hdr_s2" value="Stage 2: Masking &amp; M7  (1.76 s fast / 8.80 s SONiC)" style="text=1;fillColor=none;strokeColor=none;fontSize=10.5;fontStyle=1;fontColor=#1A1A1A;align=left;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="520" y="64" width="350" height="20" as="geometry"/>
         </mxCell>
 
-        <mxCell id="b_idle" value="Healthy / Single-Host NIC&#10;Keep G_all Active (0.00% Churn)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F3F4F6;strokeColor=#666666;strokeWidth=1.3;fontStyle=1;fontSize=10.5;fontColor=#444444;" vertex="1" parent="1">
-          <mxGeometry x="155" y="302" width="235" height="58" as="geometry"/>
+        <!-- Stage 1 top-left: Host NIC Telemetry (sharp crisp white box) -->
+        <mxCell id="s1_hosts" value="Host NIC Telemetry&#10;src leaf u, dst leaf d, host h&#10;New pkts, RTX, NACK_trim" style="rounded=0;fillColor=#FFFFFF;strokeColor=#222222;strokeWidth=1.0;fontSize=9.6;fontColor=#1A1A1A;" vertex="1" parent="1">
+          <mxGeometry x="34" y="108" width="184" height="64" as="geometry"/>
         </mxCell>
 
-        <!-- Stage 2 Boxes -->
-        <mxCell id="b_ecmp" value="Unmodified Fixed-Function ToR&#10;Pre-installed S+1 Plain ECMP Groups&#10;G_all, G_{-0}, G_{-1}, ..., G_{-(S-1)}&#10;(&lt;0.4% of 8,192 groups; 0 WCMP, 0 P4)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#009E73;strokeWidth=1.6;fontStyle=1;fontSize=9.8;fontColor=#0B5345;" vertex="1" parent="1">
-          <mxGeometry x="600" y="60" width="250" height="84" as="geometry"/>
+        <!-- Stage 1 bottom-left: Net Silent Loss Extraction (warm peach tint) -->
+        <mxCell id="s1_cong" value="Net Silent Loss Extraction&#10;UEC: max(0, RTX - NACK_trim)&#10;  [zero switch MIB polling]&#10;RoCE / NoTrim: ifOutDiscards" style="rounded=0;fillColor=#FCE8D4;strokeColor=#222222;strokeWidth=1.0;fontSize=9.2;fontColor=#1A1A1A;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="34" y="208" width="184" height="74" as="geometry"/>
         </mxCell>
 
-        <mxCell id="b_flip" value="Randomized Atomic Pointer Flip&#10;Draw pi_u ~ Unif(S_S) per cycle&#10;1 Atomic SAI Route Update (&lt;2 ms)&#10;Discard T_settle &gt; max(SAI, 2*RTO_min)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF8EC;strokeColor=#D55E00;strokeWidth=1.5;fontSize=9.8;fontColor=#333333;" vertex="1" parent="1">
-          <mxGeometry x="600" y="196" width="250" height="84" as="geometry"/>
+        <!-- Stage 1 top-right: LOO-2 Matrix Filter with concrete mini-matrix visualization! -->
+        <mxCell id="s1_loo" value="LOO-2 Leaf-Pair Matrix Filter" style="rounded=0;fillColor=#FFFFFF;strokeColor=#222222;strokeWidth=1.0;verticalAlign=top;spacingTop=6;fontSize=9.6;fontStyle=1;fontColor=#1A1A1A;" vertex="1" parent="1">
+          <mxGeometry x="256" y="102" width="206" height="106" as="geometry"/>
+        </mxCell>
+        <mxCell id="s1_loo_sub" value="drop top-2 outlier cols/rows&#10;kills multi-downlink shadows" style="text=1;fillColor=none;strokeColor=none;fontSize=8.6;fontStyle=2;fontColor=#444444;" vertex="1" parent="1">
+          <mxGeometry x="262" y="122" width="194" height="26" as="geometry"/>
+        </mxCell>
+        <!-- Concrete 5x2 mini leaf-pair matrix array (FANcY Fig. 1/5 array motif!) -->
+        <mxCell id="m00" value="" style="rounded=0;fillColor=#FFFFFF;strokeColor=#222222;strokeWidth=0.8;" vertex="1" parent="1"><mxGeometry x="284" y="156" width="22" height="16" as="geometry"/></mxCell>
+        <mxCell id="m01" value="" style="rounded=0;fillColor=#FCA8A4;strokeColor=#222222;strokeWidth=0.8;" vertex="1" parent="1"><mxGeometry x="306" y="156" width="22" height="16" as="geometry"/></mxCell>
+        <mxCell id="m02" value="" style="rounded=0;fillColor=#FFFFFF;strokeColor=#222222;strokeWidth=0.8;" vertex="1" parent="1"><mxGeometry x="328" y="156" width="22" height="16" as="geometry"/></mxCell>
+        <mxCell id="m03" value="" style="rounded=0;fillColor=#FCA8A4;strokeColor=#222222;strokeWidth=0.8;" vertex="1" parent="1"><mxGeometry x="350" y="156" width="22" height="16" as="geometry"/></mxCell>
+        <mxCell id="m04" value="" style="rounded=0;fillColor=#FFFFFF;strokeColor=#222222;strokeWidth=0.8;" vertex="1" parent="1"><mxGeometry x="372" y="156" width="22" height="16" as="geometry"/></mxCell>
+        <mxCell id="m10" value="" style="rounded=0;fillColor=#E4FCAC;strokeColor=#222222;strokeWidth=0.8;" vertex="1" parent="1"><mxGeometry x="284" y="172" width="22" height="16" as="geometry"/></mxCell>
+        <mxCell id="m11" value="x" style="rounded=0;fillColor=#E5E8EC;strokeColor=#222222;strokeWidth=0.8;fontSize=8.5;fontColor=#888888;" vertex="1" parent="1"><mxGeometry x="306" y="172" width="22" height="16" as="geometry"/></mxCell>
+        <mxCell id="m12" value="" style="rounded=0;fillColor=#E4FCAC;strokeColor=#222222;strokeWidth=0.8;" vertex="1" parent="1"><mxGeometry x="328" y="172" width="22" height="16" as="geometry"/></mxCell>
+        <mxCell id="m13" value="x" style="rounded=0;fillColor=#E5E8EC;strokeColor=#222222;strokeWidth=0.8;fontSize=8.5;fontColor=#888888;" vertex="1" parent="1"><mxGeometry x="350" y="172" width="22" height="16" as="geometry"/></mxCell>
+        <mxCell id="m14" value="" style="rounded=0;fillColor=#E4FCAC;strokeColor=#222222;strokeWidth=0.8;" vertex="1" parent="1"><mxGeometry x="372" y="172" width="22" height="16" as="geometry"/></mxCell>
+        <mxCell id="m_lbl" value="r_{u,d}" style="text=1;fillColor=none;strokeColor=none;fontSize=8.5;fontStyle=2;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="398" y="162" width="44" height="18" as="geometry"/></mxCell>
+
+        <!-- Stage 1 bottom-right: TX+RX Median-Host Spread Gate -->
+        <mxCell id="s1_spread" value="TX + RX Median-Host Gate&#10;median host excess on leaf u / d&#10;isolates 99.2% of 1-host NIC faults" style="rounded=0;fillColor=#FFFFFF;strokeColor=#222222;strokeWidth=1.0;fontSize=9.2;fontColor=#1A1A1A;" vertex="1" parent="1">
+          <mxGeometry x="256" y="232" width="206" height="62" as="geometry"/>
         </mxCell>
 
-        <mxCell id="b_m7" value="M7 Scale-Invariant IUT Engine&#10;• Hsu-Scheffe df = min(n1-1, n2-1)&#10;• Median-Peer Contrast (kills 1/8 bomb)&#10;• Exact 2^n1 Sign-Flip (kills 4/8 wave)&#10;• Chung-Romano Perm + c_peer IUT" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0072B2;strokeWidth=1.6;fontSize=9.6;fontColor=#1B365D;" vertex="1" parent="1">
-          <mxGeometry x="910" y="60" width="235" height="106" as="geometry"/>
+        <!-- Stage 1 bottom idle band (soft lime = healthy!) -->
+        <mxCell id="s1_idle" value="Healthy / Single-Host NIC: keep G_all active (0.00% switch churn)" style="rounded=0;fillColor=#E4FCAC;strokeColor=#222222;strokeWidth=0.95;fontSize=9.2;fontColor=#1A1A1A;" vertex="1" parent="1">
+          <mxGeometry x="34" y="330" width="428" height="36" as="geometry"/>
         </mxCell>
 
-        <mxCell id="b_diag" value="4-Way Exact Diagnosis&#10;1. Uplink (u -&gt; s)&#10;2. Downlink (s -&gt; d)&#10;3. Internal Spine s (ifOut=ifIn)&#10;4. Host NIC (0 contrast)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8F6F0;strokeColor=#009E73;strokeWidth=1.6;fontStyle=1;fontSize=9.8;fontColor=#0B5345;" vertex="1" parent="1">
-          <mxGeometry x="910" y="210" width="235" height="94" as="geometry"/>
+        <!-- Stage 2 top-left: Fixed-Function ToR ECMP Groups with concrete slot arrays! -->
+        <mxCell id="s2_tor" value="Unmodified Fixed-Function ToR" style="rounded=0;fillColor=#FFFFFF;strokeColor=#222222;strokeWidth=1.0;verticalAlign=top;spacingTop=6;fontSize=9.6;fontStyle=1;fontColor=#1A1A1A;" vertex="1" parent="1">
+          <mxGeometry x="534" y="102" width="218" height="122" as="geometry"/>
+        </mxCell>
+        <mxCell id="s2_tor_sub" value="S+1 plain unweighted ECMP groups&#10;(&lt;0.4% of 8,192; 0 WCMP, 0 P4)" style="text=1;fillColor=none;strokeColor=none;fontSize=8.4;fontStyle=2;fontColor=#444444;" vertex="1" parent="1">
+          <mxGeometry x="538" y="122" width="210" height="24" as="geometry"/>
+        </mxCell>
+        <!-- Concrete ECMP slot array: G_all -->
+        <mxCell id="ga_lbl" value="G_all" style="text=1;fillColor=none;strokeColor=none;fontSize=8.6;fontStyle=2;fontColor=#1A1A1A;align=right;spacingRight=4;" vertex="1" parent="1"><mxGeometry x="538" y="153" width="40" height="16" as="geometry"/></mxCell>
+        <mxCell id="ga0" value="0" style="rounded=0;fillColor=#C8E0F0;strokeColor=#222222;strokeWidth=0.8;fontSize=8.2;" vertex="1" parent="1"><mxGeometry x="582" y="153" width="24" height="17" as="geometry"/></mxCell>
+        <mxCell id="ga1" value="1" style="rounded=0;fillColor=#C8E0F0;strokeColor=#222222;strokeWidth=0.8;fontSize=8.2;" vertex="1" parent="1"><mxGeometry x="606" y="153" width="24" height="17" as="geometry"/></mxCell>
+        <mxCell id="ga2" value="2" style="rounded=0;fillColor=#C8E0F0;strokeColor=#222222;strokeWidth=0.8;fontSize=8.2;" vertex="1" parent="1"><mxGeometry x="630" y="153" width="24" height="17" as="geometry"/></mxCell>
+        <mxCell id="ga3" value="..." style="rounded=0;fillColor=#C8E0F0;strokeColor=#222222;strokeWidth=0.8;fontSize=8.2;" vertex="1" parent="1"><mxGeometry x="654" y="153" width="28" height="17" as="geometry"/></mxCell>
+        <mxCell id="ga4" value="S-1" style="rounded=0;fillColor=#C8E0F0;strokeColor=#222222;strokeWidth=0.8;fontSize=7.8;" vertex="1" parent="1"><mxGeometry x="682" y="153" width="32" height="17" as="geometry"/></mxCell>
+        <!-- Concrete ECMP slot array: G_{-s} with spine 0 masked out (yellow/crossed) -->
+        <mxCell id="gm_lbl" value="G_{-0}" style="text=1;fillColor=none;strokeColor=none;fontSize=8.6;fontStyle=2;fontColor=#0074B8;align=right;spacingRight=4;" vertex="1" parent="1"><mxGeometry x="538" y="182" width="40" height="16" as="geometry"/></mxCell>
+        <mxCell id="gm0" value="0x" style="rounded=0;fillColor=#FCE470;strokeColor=#222222;strokeWidth=0.9;fontSize=8.0;fontStyle=1;fontColor=#9A4D00;" vertex="1" parent="1"><mxGeometry x="582" y="182" width="24" height="17" as="geometry"/></mxCell>
+        <mxCell id="gm1" value="1" style="rounded=0;fillColor=#E4FCAC;strokeColor=#222222;strokeWidth=0.8;fontSize=8.2;" vertex="1" parent="1"><mxGeometry x="606" y="182" width="24" height="17" as="geometry"/></mxCell>
+        <mxCell id="gm2" value="2" style="rounded=0;fillColor=#E4FCAC;strokeColor=#222222;strokeWidth=0.8;fontSize=8.2;" vertex="1" parent="1"><mxGeometry x="630" y="182" width="24" height="17" as="geometry"/></mxCell>
+        <mxCell id="gm3" value="..." style="rounded=0;fillColor=#E4FCAC;strokeColor=#222222;strokeWidth=0.8;fontSize=8.2;" vertex="1" parent="1"><mxGeometry x="654" y="182" width="28" height="17" as="geometry"/></mxCell>
+        <mxCell id="gm4" value="S-1" style="rounded=0;fillColor=#E4FCAC;strokeColor=#222222;strokeWidth=0.8;fontSize=7.8;" vertex="1" parent="1"><mxGeometry x="682" y="182" width="32" height="17" as="geometry"/></mxCell>
+        <mxCell id="gm_note" value="exact 0.000x share (all sprayers)" style="text=1;fillColor=none;strokeColor=none;fontSize=8.0;fontStyle=2;fontColor=#007000;" vertex="1" parent="1"><mxGeometry x="548" y="203" width="188" height="16" as="geometry"/></mxCell>
+
+        <!-- Stage 2 bottom-left: Randomized Atomic Pointer Flip -->
+        <mxCell id="s2_flip" value="Randomized Atomic Pointer Flip&#10;draw pi_u ~ Unif(S_S) per cycle&#10;1 atomic SAI route update (&lt;2 ms)&#10;discard T_settle &gt; max(SAI, 2*RTO)" style="rounded=0;fillColor=#FFFFFF;strokeColor=#222222;strokeWidth=1.0;fontSize=9.1;fontColor=#1A1A1A;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="534" y="248" width="218" height="72" as="geometry"/>
         </mxCell>
 
-        <mxCell id="b_peel" value="Optional Iterative Peeling (alpha_2 / 2):&#10;Drain confirmed link &amp; re-sweep if Stage 1 stays elevated" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FDF2F8;strokeColor=#CC79A7;strokeWidth=1.4;fontStyle=1;fontSize=9.5;fontColor=#6B1D47;" vertex="1" parent="1">
-          <mxGeometry x="600" y="346" width="545" height="48" as="geometry"/>
+        <!-- Stage 2 top-right: Core M7 Statistical Engine (Signature FANcY Peach core block!) -->
+        <mxCell id="s2_m7" value="M7 Scale-Invariant IUT Engine&#10;- Hsu-Scheffe df = min(n1-1, n2-1)&#10;- Median-Peer (kills 1/8 bomb)&#10;- Exact 2^n1 Sign-Flip (kills 4/8)&#10;- Chung-Romano Perm + c_peer IUT" style="rounded=0;fillColor=#FCE8D4;strokeColor=#222222;strokeWidth=1.1;fontSize=9.0;fontColor=#1A1A1A;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="812" y="102" width="218" height="106" as="geometry"/>
         </mxCell>
 
-        <!-- Arrows -->
-        <mxCell id="e1" value="" style="endArrow=classic;html=1;strokeColor=#1B365D;strokeWidth=1.5;" edge="1" parent="1" source="b_hosts" target="b_cong">
+        <!-- Stage 2 middle-right: 4-Way Exact Disambiguation -->
+        <mxCell id="s2_diag" value="4-Way Exact Diagnosis&#10;1. Uplink (u -&gt; s)   2. Downlink (s -&gt; d)&#10;3. Internal Spine s (ifOut = ifIn)&#10;4. Host NIC (E[Delta] = 0)" style="rounded=0;fillColor=#FFFFFF;strokeColor=#222222;strokeWidth=1.0;fontSize=9.0;fontColor=#1A1A1A;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="812" y="238" width="218" height="72" as="geometry"/>
+        </mxCell>
+
+        <!-- Stage 2 bottom peeling bar (subtle ice-blue strip) -->
+        <mxCell id="s2_peel" value="Optional Iterative Peeling (alpha_2 / 2): drain confirmed link &amp; re-sweep if Stage 1 stays elevated" style="rounded=0;fillColor=#E4F0F8;strokeColor=#0074B8;strokeWidth=0.95;fontSize=8.9;fontStyle=2;fontColor=#1A1A1A;" vertex="1" parent="1">
+          <mxGeometry x="536" y="334" width="492" height="32" as="geometry"/>
+        </mxCell>
+
+        <!-- Crisp FANcY Arrows -->
+        <!-- s1_hosts -> s1_cong -->
+        <mxCell id="e1" value="" style="endArrow=classic;strokeColor=#222222;strokeWidth=1.0;" edge="1" parent="1" source="s1_hosts" target="s1_cong">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="e2" value="Net silent&#10;loss r_{u,d}" style="endArrow=classic;html=1;strokeColor=#0072B2;strokeWidth=1.5;fontSize=9.5;fontColor=#1B365D;" edge="1" parent="1" source="b_cong" target="b_loo">
+        <!-- s1_cong -> s1_loo -->
+        <mxCell id="e2" value="r_{u,d}" style="endArrow=classic;strokeColor=#222222;strokeWidth=1.0;fontSize=8.8;fontStyle=2;fontColor=#222222;labelOffsetX=-12;labelOffsetY=-8;" edge="1" parent="1" source="s1_cong" target="s1_loo">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="e3" value="" style="endArrow=classic;html=1;strokeColor=#0072B2;strokeWidth=1.5;" edge="1" parent="1" source="b_loo" target="b_spread">
+        <!-- s1_loo -> s1_spread -->
+        <mxCell id="e3" value="" style="endArrow=classic;strokeColor=#222222;strokeWidth=1.0;" edge="1" parent="1" source="s1_loo" target="s1_spread">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="e4" value="No fabric anomaly" style="endArrow=classic;html=1;strokeColor=#666666;strokeWidth=1.4;dashed=1;fontSize=9.5;fontColor=#555555;" edge="1" parent="1" source="b_spread" target="b_idle">
+        <!-- s1_spread -> s1_idle (dashed gray) -->
+        <mxCell id="e4" value="no fabric fault" style="endArrow=classic;strokeColor=#666666;strokeWidth=0.95;dashed=1;fontSize=8.4;fontStyle=2;fontColor=#555555;labelOffsetX=-40;labelOffsetY=0;" edge="1" parent="1" source="s1_spread" target="s1_idle">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="e5" value="Fabric trigger&#10;(u / d / All)" style="endArrow=classic;html=1;strokeColor=#D55E00;strokeWidth=2.0;fontStyle=1;fontSize=10;fontColor=#D55E00;" edge="1" parent="1" source="b_spread" target="b_flip">
+        <!-- Trigger handoff arrow (FANcY signature Amber-Orange #FC9000!) -->
+        <mxCell id="e5" value="trigger&#10;(u/d/All)" style="endArrow=classic;strokeColor=#FC9000;strokeWidth=1.7;fontSize=8.8;fontStyle=3;fontColor=#C96D00;labelOffsetX=0;labelOffsetY=-14;" edge="1" parent="1" source="s1_spread" target="s2_flip">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="e6" value="0.000x share&#10;on spine s" style="endArrow=classic;html=1;strokeColor=#009E73;strokeWidth=1.5;fontSize=9.5;fontColor=#0B5345;" edge="1" parent="1" source="b_flip" target="b_ecmp">
+        <!-- s2_flip -> s2_tor (teal) -->
+        <mxCell id="e6" value="G_all &lt;-&gt; G_{-s}" style="endArrow=classic;strokeColor=#0074B8;strokeWidth=1.1;fontSize=8.4;fontStyle=2;fontColor=#0074B8;labelOffsetX=44;labelOffsetY=0;" edge="1" parent="1" source="s2_flip" target="s2_tor">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="e7" value="Epoch&#10;contrasts" style="endArrow=classic;html=1;strokeColor=#0072B2;strokeWidth=1.6;fontSize=9.5;fontColor=#1B365D;" edge="1" parent="1" source="b_ecmp" target="b_m7">
+        <!-- s2_tor -> s2_m7 -->
+        <mxCell id="e7" value="epoch&#10;contrasts" style="endArrow=classic;strokeColor=#222222;strokeWidth=1.05;fontSize=8.0;fontStyle=2;fontColor=#222222;labelOffsetX=0;labelOffsetY=-15;" edge="1" parent="1" source="s2_tor" target="s2_m7">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="e8" value="p_IUT &lt;= alpha/M" style="endArrow=classic;html=1;strokeColor=#009E73;strokeWidth=1.6;fontSize=9.5;fontColor=#0B5345;" edge="1" parent="1" source="b_m7" target="b_diag">
+        <!-- s2_m7 -> s2_diag -->
+        <mxCell id="e8" value="p_IUT &lt;= a/M" style="endArrow=classic;strokeColor=#222222;strokeWidth=1.05;fontSize=8.4;fontStyle=2;fontColor=#222222;labelOffsetX=36;labelOffsetY=0;" edge="1" parent="1" source="s2_m7" target="s2_diag">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="e9" value="Multi-fault?" style="endArrow=classic;html=1;strokeColor=#CC79A7;strokeWidth=1.5;dashed=1;fontSize=9.5;fontColor=#6B1D47;" edge="1" parent="1" source="b_diag" target="b_peel">
+        <!-- s2_m7 -> top teal report box (FANcY Fig. 1 teal control-plane arrow!) -->
+        <mxCell id="e_cp" value="" style="endArrow=classic;strokeColor=#009090;strokeWidth=1.25;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="896" y="102" as="sourcePoint"/>
+            <mxPoint x="896" y="65" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <!-- s2_diag -> s2_peel -->
+        <mxCell id="e9" value="multi-fault?" style="endArrow=classic;strokeColor=#0074B8;strokeWidth=1.0;dashed=1;fontSize=8.2;fontStyle=2;fontColor=#0074B8;labelOffsetX=34;labelOffsetY=0;" edge="1" parent="1" source="s2_diag" target="s2_peel">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
       </root>
