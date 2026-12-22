@@ -1,0 +1,5 @@
+mode,epsilon,ideal_share,oblivious_share,uec_reps_freeze_share,notrim_bitmap_share
+OFF,0.00,1.000,0.980,1.000,0.990
+Partial_WCMP,0.40,0.600,0.660,0.810,0.960
+Single_Leftover_Slot,0.99,0.031,0.040,0.070,0.460
+Binary_Mask_G_minus_s,1.00,0.000,0.000,0.000,0.000

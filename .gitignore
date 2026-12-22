@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+*.dat
+*.log
+*.aux
+*.bbl
+*.blg
+*.out
+.DS_Store
+sim/htsim/uet-htsim/
+sim/htsim/workloads/
+sim/htsim/traces_*/

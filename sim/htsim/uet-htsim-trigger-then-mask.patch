@@ -1,0 +1,1114 @@
+diff --git a/htsim/sim/compositequeue.cpp b/htsim/sim/compositequeue.cpp
+index 1604160..b5c985a 100755
+--- a/htsim/sim/compositequeue.cpp
++++ b/htsim/sim/compositequeue.cpp
+@@ -180,8 +180,6 @@ void CompositeQueue::receivePacket(Packet& pkt)
+                 if (_disable_trim) {
+                     booted_pkt->free();
+                     _num_drops++;
+-                    cout << "A [ " << _enqueued_low.size() << " " << _enqueued_high.size() << " ] DROP "
+-                         << " flowid " << booted_pkt->flow_id()<< endl;
+                 } else {
+                     // cout << "A [ " << _enqueued_low.size() << " " << _enqueued_high.size() << " ] STRIP" << endl;
+                     // cout << "booted_pkt->size(): " << booted_pkt->size();
+diff --git a/htsim/sim/datacenter/fat_tree_switch.cpp b/htsim/sim/datacenter/fat_tree_switch.cpp
+index df72ed0..a857c32 100644
+--- a/htsim/sim/datacenter/fat_tree_switch.cpp
++++ b/htsim/sim/datacenter/fat_tree_switch.cpp
+@@ -5,6 +5,7 @@
+ #include "callback_pipe.h"
+ #include "queue_lossless.h"
+ #include "queue_lossless_output.h"
++#include <cmath>
+ 
+ unordered_map<BaseQueue*,uint32_t> FatTreeSwitch::_port_flow_counts;
+ 
+@@ -325,6 +326,124 @@ int8_t (*FatTreeSwitch::fn)(FibEntry*,FibEntry*)= &FatTreeSwitch::compare_queues
+ uint16_t FatTreeSwitch::_trim_size = 64;
+ bool FatTreeSwitch::_disable_trim = false;
+ 
++void FatTreeSwitch::setWcmpUniform() {
++    _wcmp_cmd = WCMP_UNIFORM;
++    _wcmp_lut_dirty = true;
++}
++
++void FatTreeSwitch::setWcmpUnloadSpine(uint32_t spine_id, double eps, bool resilient) {
++    _wcmp_cmd = WCMP_UNLOAD;
++    _wcmp_target_spine = spine_id;
++    _wcmp_eps = eps;
++    _wcmp_resilient = resilient;
++    _wcmp_lut_dirty = true;
++}
++
++void FatTreeSwitch::setWcmpWalsh(const vector<int>& signs, double eps, bool resilient) {
++    _wcmp_cmd = WCMP_WALSH;
++    _wcmp_walsh_signs = signs;
++    _wcmp_eps = eps;
++    _wcmp_resilient = resilient;
++    _wcmp_lut_dirty = true;
++}
++
++uint32_t FatTreeSwitch::getWcmpSlotsForSpine(uint32_t spine_id) const {
++    if (!_uproutes || spine_id >= _spine_to_uproute_idx.size()) return 0;
++    uint32_t target_idx = _spine_to_uproute_idx[spine_id];
++    uint32_t cnt = 0;
++    for (uint32_t i = 0; i < WCMP_TABLE_SIZE; i++) {
++        if (_wcmp_lut[i] == target_idx) cnt++;
++    }
++    return cnt;
++}
++
++void FatTreeSwitch::rebuildWcmpLut() {
++    if (!_uproutes || _uproutes->empty()) return;
++    uint32_t S = (uint32_t)_uproutes->size();
++    // Map logical agg_id -> index in _uproutes via exact queue pointer match (100% queue-type agnostic!)
++    if (_spine_to_uproute_idx.size() != S) {
++        _spine_to_uproute_idx.assign(S, 0);
++        for (uint32_t idx = 0; idx < S; idx++) {
++            Route* r = (*_uproutes)[idx]->getEgressPort();
++            PacketSink* q0 = r->at(0);
++            for (uint32_t k = 0; k < S; k++) {
++                if (_ft->queues_nlp_nup[_id][k][0] == q0) {
++                    _spine_to_uproute_idx[k] = idx;
++                    break;
++                }
++            }
++        }
++    }
++
++    // Build canonical base table: spine k owns contiguous [k*base, (k+1)*base - 1]
++    uint32_t base_slots = WCMP_TABLE_SIZE / S;
++    uint32_t rem = WCMP_TABLE_SIZE % S;
++    vector<uint32_t> base_start(S), base_len(S);
++    uint32_t pos = 0;
++    for (uint32_t k = 0; k < S; k++) {
++        base_start[k] = pos;
++        base_len[k] = base_slots + (k < rem ? 1 : 0);
++        for (uint32_t j = 0; j < base_len[k]; j++) {
++            _wcmp_lut[pos++] = _spine_to_uproute_idx[k];
++        }
++    }
++
++    if (_wcmp_cmd == WCMP_UNIFORM || S <= 1) {
++        _wcmp_lut_dirty = false;
++        return;
++    }
++
++    if (_wcmp_cmd == WCMP_UNLOAD) {
++        uint32_t s = _wcmp_target_spine % S;
++        uint32_t drop = (uint32_t)std::llround((double)base_len[s] * _wcmp_eps);
++        if (drop > base_len[s]) drop = base_len[s]; // allow eps=1.0 -> 0 slots (G_{-s} Binary Spine Masking!)
++        if (_wcmp_resilient) {
++            // Broadcom Resilient Hashing: ONLY reassign the `drop` vacated slots of spine s!
++            uint32_t p_idx = 0;
++            for (uint32_t j = 0; j < drop; j++) {
++                uint32_t peer = (s + 1 + (p_idx % (S - 1))) % S;
++                p_idx++;
++                _wcmp_lut[base_start[s] + base_len[s] - 1 - j] = _spine_to_uproute_idx[peer];
++            }
++        } else {
++            // Naive modulo table rebuild: shifts ~50% of all hash buckets on every change!
++            vector<uint32_t> counts = base_len;
++            counts[s] -= drop;
++            uint32_t p_idx = 0;
++            for (uint32_t j = 0; j < drop; j++) {
++                uint32_t peer = (s + 1 + (p_idx % (S - 1))) % S;
++                p_idx++;
++                counts[peer]++;
++            }
++            uint32_t cur = 0;
++            for (uint32_t k = 0; k < S; k++) {
++                for (uint32_t j = 0; j < counts[k]; j++) {
++                    _wcmp_lut[cur++] = _spine_to_uproute_idx[k];
++                }
++            }
++        }
++    } else if (_wcmp_cmd == WCMP_WALSH && _wcmp_walsh_signs.size() >= S) {
++        uint32_t delta = (uint32_t)std::llround((double)base_slots * _wcmp_eps);
++        if (delta >= base_slots) delta = base_slots - 1;
++        vector<uint32_t> plus_spines, minus_spines;
++        for (uint32_t k = 0; k < S; k++) {
++            if (_wcmp_walsh_signs[k] > 0) plus_spines.push_back(k);
++            else if (_wcmp_walsh_signs[k] < 0) minus_spines.push_back(k);
++        }
++        if (!plus_spines.empty() && !minus_spines.empty()) {
++            uint32_t p_idx = 0;
++            for (uint32_t ms : minus_spines) {
++                for (uint32_t j = 0; j < delta && j < base_len[ms] - 1; j++) {
++                    uint32_t ps = plus_spines[p_idx % plus_spines.size()];
++                    p_idx++;
++                    _wcmp_lut[base_start[ms] + base_len[ms] - 1 - j] = _spine_to_uproute_idx[ps];
++                }
++            }
++        }
++    }
++    _wcmp_lut_dirty = false;
++}
++
+ Route* FatTreeSwitch::getNextHop(Packet& pkt, BaseQueue* ingress_port){
+     vector<FibEntry*> * available_hops = _fib->getRoutes(pkt.dst());
+ 
+@@ -336,7 +455,12 @@ Route* FatTreeSwitch::getNextHop(Packet& pkt, BaseQueue* ingress_port){
+             case NIX:
+                 abort();
+             case ECMP:
+-                ecmp_choice = freeBSDHash(pkt.flow_id(),pkt.pathid(),_hash_salt) % available_hops->size();
++                if (_type == TOR && _wcmp_enabled && available_hops == _uproutes) {
++                    if (_wcmp_lut_dirty) rebuildWcmpLut();
++                    ecmp_choice = _wcmp_lut[freeBSDHash(pkt.flow_id(), pkt.pathid(), _hash_salt) & (WCMP_TABLE_SIZE - 1)];
++                } else {
++                    ecmp_choice = freeBSDHash(pkt.flow_id(),pkt.pathid(),_hash_salt) % available_hops->size();
++                }
+                 break;
+             case ADAPTIVE_ROUTING:
+                 if (pkt.size() < 100) {
+diff --git a/htsim/sim/datacenter/fat_tree_switch.h b/htsim/sim/datacenter/fat_tree_switch.h
+index b89f344..0aea860 100644
+--- a/htsim/sim/datacenter/fat_tree_switch.h
++++ b/htsim/sim/datacenter/fat_tree_switch.h
+@@ -124,6 +124,14 @@ public:
+     static void set_strategy(routing_strategy s) { assert (_strategy==NIX); _strategy = s; }
+     static void set_ar_fraction(uint16_t f) { assert(f>=1);_ar_fraction = f;} 
+ 
++    // Gate 2: Flat 128-slot WCMP group (Resilient Hashing, Naive Rebuild, Symmetric Walsh)
++    static const uint32_t WCMP_TABLE_SIZE = 128;
++    void enableWcmp(bool en) { _wcmp_enabled = en; }
++    void setWcmpUniform();
++    void setWcmpUnloadSpine(uint32_t spine_id, double eps, bool resilient);
++    void setWcmpWalsh(const vector<int>& signs, double eps, bool resilient);
++    uint32_t getWcmpSlotsForSpine(uint32_t spine_id) const;
++
+     static routing_strategy _strategy;
+     static uint16_t _ar_fraction;
+     static uint16_t _ar_sticky;
+@@ -149,6 +157,19 @@ private:
+     simtime_picosec _last_choice;
+ 
+     unordered_map<Packet*,bool> _packets;
++
++    // Gate 2 WCMP state (1 flat WCMP group per TOR switch)
++    enum WcmpCmdType { WCMP_UNIFORM = 0, WCMP_UNLOAD = 1, WCMP_WALSH = 2 };
++    bool _wcmp_enabled{false};
++    bool _wcmp_lut_dirty{true};
++    WcmpCmdType _wcmp_cmd{WCMP_UNIFORM};
++    uint32_t _wcmp_target_spine{0};
++    double _wcmp_eps{0.40};
++    bool _wcmp_resilient{true};
++    vector<int> _wcmp_walsh_signs;
++    uint32_t _wcmp_lut[WCMP_TABLE_SIZE];
++    vector<uint32_t> _spine_to_uproute_idx;
++    void rebuildWcmpLut();
+ };
+ 
+ #endif
+diff --git a/htsim/sim/datacenter/main_roce.cpp b/htsim/sim/datacenter/main_roce.cpp
+index abbdd2d..ee426fa 100755
+--- a/htsim/sim/datacenter/main_roce.cpp
++++ b/htsim/sim/datacenter/main_roce.cpp
+@@ -26,6 +26,66 @@
+ #include "fat_tree_switch.h"
+ 
+ #include <list>
++#include <random>
++#include <algorithm>
++#include <iomanip>
++
++class RoceWcmpController : public EventSource {
++public:
++    enum Mode { OFF = 0, NEG_RESILIENT = 1, NEG_NAIVE = 2, WALSH_RESILIENT = 3 };
++    RoceWcmpController(EventList& ev, FatTreeTopology* topo, Mode mode, double eps,
++                       uint32_t epoch_us, bool all_leaves, uint32_t seed)
++        : EventSource(ev, "roce_wcmp"), _topo(topo), _mode(mode), _eps(eps),
++          _epoch_ps(timeFromUs(epoch_us)), _all_leaves(all_leaves), _rng(seed) {
++        _n_tor = (uint32_t)_topo->switches_lp.size();
++        _n_agg = (uint32_t)_topo->switches_up.size();
++        _sched_pos.assign(_n_tor, 0);
++        _leaf_perm.resize(_n_tor);
++        for (uint32_t u = 0; u < _n_tor; u++) {
++            _leaf_perm[u].resize(_n_agg);
++            for (uint32_t s = 0; s < _n_agg; s++) _leaf_perm[u][s] = s;
++            std::shuffle(_leaf_perm[u].begin(), _leaf_perm[u].end(), _rng);
++            if (_mode != OFF && (_all_leaves || u == 0)) {
++                ((FatTreeSwitch*)_topo->switches_lp[u])->enableWcmp(true);
++            }
++        }
++        if (_mode != OFF && _epoch_ps > 0) {
++            eventlist().sourceIsPending(*this, timeFromUs((uint32_t)0));
++        }
++    }
++    void doNextEvent() override {
++        for (uint32_t u = 0; u < _n_tor; u++) {
++            if (!_all_leaves && u != 0) continue;
++            FatTreeSwitch* sw = (FatTreeSwitch*)_topo->switches_lp[u];
++            if (_mode == NEG_RESILIENT || _mode == NEG_NAIVE) {
++                if (_sched_pos[u] >= _n_agg) {
++                    std::shuffle(_leaf_perm[u].begin(), _leaf_perm[u].end(), _rng);
++                    _sched_pos[u] = 0;
++                }
++                uint32_t s_un = _leaf_perm[u][_sched_pos[u]++];
++                sw->setWcmpUnloadSpine(s_un, _eps, (_mode == NEG_RESILIENT));
++            } else if (_mode == WALSH_RESILIENT) {
++                vector<int> signs(_n_agg, 1);
++                uint32_t row = (_epoch_idx % (_n_agg - 1)) + 1;
++                for (uint32_t s = 0; s < _n_agg; s++)
++                    signs[s] = (__builtin_popcount(row & s) % 2 == 0) ? 1 : -1;
++                sw->setWcmpWalsh(signs, _eps, true);
++            }
++        }
++        _epoch_idx++;
++        eventlist().sourceIsPendingRel(*this, _epoch_ps);
++    }
++private:
++    FatTreeTopology* _topo;
++    Mode _mode;
++    double _eps;
++    simtime_picosec _epoch_ps;
++    bool _all_leaves;
++    std::mt19937_64 _rng;
++    uint32_t _n_tor, _n_agg, _epoch_idx{0};
++    vector<uint32_t> _sched_pos;
++    vector<vector<uint32_t>> _leaf_perm;
++};
+ 
+ extern int _packets_per_burst;
+ 
+@@ -89,6 +149,14 @@ int main(int argc, char **argv) {
+ 
+     char* tm_file = NULL;
+     char* topo_file = NULL;
++    string wcmp_mode_str = "off";
++    double wcmp_eps = 0.40;
++    uint32_t wcmp_epoch_us = 2000;
++    bool wcmp_all_leaves = false;
++    uint32_t wcmp_seed = 42;
++    string fault_type = "none";
++    int fault_u = 0, fault_s = 0;
++    double fault_rate = 0.0, fault_burst = 4.0;
+ 
+     while (i<argc) {
+         if (!strcmp(argv[i],"-o")) {
+@@ -305,6 +373,26 @@ int main(int argc, char **argv) {
+                 FatTreeSwitch::set_strategy(FatTreeSwitch::RR);
+             }
+             i++;
++        } else if (!strcmp(argv[i],"-wcmp_mode")) {
++            wcmp_mode_str = argv[i+1]; i++;
++        } else if (!strcmp(argv[i],"-wcmp_eps")) {
++            wcmp_eps = atof(argv[i+1]); i++;
++        } else if (!strcmp(argv[i],"-wcmp_epoch_us")) {
++            wcmp_epoch_us = atoi(argv[i+1]); i++;
++        } else if (!strcmp(argv[i],"-wcmp_leaves")) {
++            wcmp_all_leaves = (!strcmp(argv[i+1], "all")); i++;
++        } else if (!strcmp(argv[i],"-wcmp_seed")) {
++            wcmp_seed = atoi(argv[i+1]); i++;
++        } else if (!strcmp(argv[i],"-fault_type")) {
++            fault_type = argv[i+1]; i++;
++        } else if (!strcmp(argv[i],"-fault_u")) {
++            fault_u = atoi(argv[i+1]); i++;
++        } else if (!strcmp(argv[i],"-fault_s")) {
++            fault_s = atoi(argv[i+1]); i++;
++        } else if (!strcmp(argv[i],"-fault_rate")) {
++            fault_rate = atof(argv[i+1]); i++;
++        } else if (!strcmp(argv[i],"-fault_burst")) {
++            fault_burst = atof(argv[i+1]); i++;
+         } else {
+             cout << "Unknown parameter " << argv[i] << endl;
+             exit_error(argv[0]);
+@@ -396,6 +484,7 @@ int main(int argc, char **argv) {
+     unique_ptr<FatTreeTopologyCfg> topo_cfg;
+     if (topo_file) {
+         topo_cfg = FatTreeTopologyCfg::load(topo_file, queuesize, qt, snd_type);
++        topo_cfg->set_queue_sizes(queuesize);
+ 
+         if (topo_cfg->no_of_nodes() != no_of_nodes) {
+             cerr << "Mismatch between connection matrix (" << no_of_nodes << " nodes) and topology ("
+@@ -635,18 +724,58 @@ int main(int argc, char **argv) {
+     double rtt = timeAsSec(timeFromUs(RTT));
+     logfile.write("# rtt =" + ntoa(rtt));
+     
++    if (fault_type == "uplink" && fault_rate > 0.0 && top->pipes_nlp_nup[fault_u][fault_s][0]) {
++        top->pipes_nlp_nup[fault_u][fault_s][0]->setLossModel(fault_rate, fault_burst, (uint64_t)seed * 999983ULL + 77ULL, 0, true);
++    }
++    RoceWcmpController::Mode rmode = RoceWcmpController::OFF;
++    if (wcmp_mode_str == "uniform") {
++        for (size_t u = 0; u < top->switches_lp.size(); u++) {
++            FatTreeSwitch* sw = dynamic_cast<FatTreeSwitch*>(top->switches_lp[u]);
++            if (sw) sw->setWcmpUniform();
++        }
++    } else if (wcmp_mode_str == "neg_resilient") rmode = RoceWcmpController::NEG_RESILIENT;
++    else if (wcmp_mode_str == "neg_naive") rmode = RoceWcmpController::NEG_NAIVE;
++    else if (wcmp_mode_str == "walsh_resilient") rmode = RoceWcmpController::WALSH_RESILIENT;
++    unique_ptr<RoceWcmpController> rwcmp;
++    if (rmode != RoceWcmpController::OFF) {
++        rwcmp = make_unique<RoceWcmpController>(eventlist, top.get(), rmode, wcmp_eps, wcmp_epoch_us, wcmp_all_leaves, wcmp_seed);
++    }
++
+     // GO!
+     cout << "Starting simulation" << endl;
+     while (eventlist.doNextEvent()) {
+     }
+ 
+     cout << "Done" << endl;
+-    int new_pkts = 0, rtx_pkts = 0;
++    int64_t new_pkts = 0, rtx_pkts = 0, nack_pkts = 0;
++    vector<double> fcts;
+     for (size_t ix = 0; ix < roce_srcs.size(); ix++) {
+         new_pkts += roce_srcs[ix]->_new_packets_sent;
+         rtx_pkts += roce_srcs[ix]->_rtx_packets_sent;
++        nack_pkts += roce_srcs[ix]->_nacks_received;
++        if (roce_srcs[ix]->is_done() && roce_srcs[ix]->finish_time() > 0) {
++            fcts.push_back(timeAsUs(roce_srcs[ix]->finish_time()));
++        }
++    }
++    std::sort(fcts.begin(), fcts.end());
++    double mean_f = 0, p99_f = 0, max_f = 0;
++    if (!fcts.empty()) {
++        for (double v : fcts) mean_f += v;
++        mean_f /= fcts.size();
++        p99_f = fcts[(size_t)(0.99 * (fcts.size() - 1))];
++        max_f = fcts.back();
+     }
+     cout << "New: " << new_pkts << " Rtx: " << rtx_pkts << endl;
++    cout << std::fixed << std::setprecision(2)
++         << "FCT_SUMMARY flows=" << roce_srcs.size()
++         << " done=" << fcts.size()
++         << " mean_us=" << mean_f
++         << " p99_us=" << p99_f
++         << " max_us=" << max_f
++         << " new=" << new_pkts
++         << " rtx=" << rtx_pkts
++         << " nack=" << nack_pkts
++         << " rto=" << RoceSrc::_global_rto_count << endl;
+ 
+     /*list <const Route*>::iterator rt_i;
+       int counts[10]; int hop;
+diff --git a/htsim/sim/datacenter/main_uec.cpp b/htsim/sim/datacenter/main_uec.cpp
+index a222ff6..b8dd30e 100755
+--- a/htsim/sim/datacenter/main_uec.cpp
++++ b/htsim/sim/datacenter/main_uec.cpp
+@@ -29,6 +29,208 @@
+ #include "fat_tree_switch.h"
+ 
+ #include <list>
++#include <fstream>
++#include <random>
++#include <algorithm>
++#include <iomanip>
++
++// Gate 2: WCMP Negative Unloading + Per-Epoch Telemetry Controller
++class WcmpEpochController : public EventSource {
++public:
++    enum Mode { OFF = 0, NEG_RESILIENT = 1, NEG_NAIVE = 2, WALSH_RESILIENT = 3 };
++    WcmpEpochController(EventList& ev,
++                        FatTreeTopology* topo,
++                        FatTreeTopologyCfg* cfg,
++                        const vector<UecSrc*>& srcs,
++                        Mode mode,
++                        double eps,
++                        uint32_t epoch_us,
++                        uint32_t settle_us,
++                        uint32_t jitter_us,
++                        bool all_leaves,
++                        uint32_t seed,
++                        const string& csv_path)
++        : EventSource(ev, "wcmp_controller"),
++          _topo(topo), _cfg(cfg), _srcs(srcs),
++          _mode(mode), _eps(eps),
++          _epoch_ps(timeFromUs(epoch_us)),
++          _settle_ps(timeFromUs(settle_us)),
++          _jitter_us(jitter_us),
++          _all_leaves(all_leaves),
++          _rng(seed) {
++        _n_tor = (uint32_t)_topo->switches_lp.size();
++        _n_agg = (uint32_t)_topo->switches_up.size();
++        _cur_unload.assign(_n_tor, -1);
++        _sched_pos.assign(_n_tor, 0);
++        _leaf_perm.resize(_n_tor);
++        for (uint32_t u = 0; u < _n_tor; u++) {
++            _leaf_perm[u].resize(_n_agg);
++            for (uint32_t s = 0; s < _n_agg; s++) _leaf_perm[u][s] = s;
++            std::shuffle(_leaf_perm[u].begin(), _leaf_perm[u].end(), _rng);
++        }
++        // Enable WCMP on active TOR switches
++        if (_mode != OFF) {
++            for (uint32_t u = 0; u < _n_tor; u++) {
++                if (_all_leaves || u == 0) {
++                    ((FatTreeSwitch*)_topo->switches_lp[u])->enableWcmp(true);
++                }
++            }
++        }
++        // Pre-group flows by (src_leaf, dst_leaf)
++        _pair_flows.assign(_n_tor * _n_tor, {});
++        for (UecSrc* src : _srcs) {
++            uint32_t su = _cfg->HOST_POD_SWITCH(src->src_node());
++            uint32_t du = _cfg->HOST_POD_SWITCH(src->dst());
++            if (su < _n_tor && du < _n_tor) {
++                _pair_flows[su * _n_tor + du].push_back(src);
++            }
++        }
++        _snap_new.assign(_n_tor * _n_tor, 0);
++        _snap_rtx.assign(_n_tor * _n_tor, 0);
++        _snap_nack.assign(_n_tor * _n_tor, 0);
++        _snap_rto.assign(_n_tor * _n_tor, 0);
++        _snap_sleek.assign(_n_tor * _n_tor, 0);
++        _snap_qdrop_up.assign(_n_tor, 0);
++        _snap_qdrop_dn.assign(_n_tor, 0);
++
++        if (!csv_path.empty()) {
++            _csv.open(csv_path);
++            _csv << "epoch,t_start_us,t_end_us,src_leaf,dst_leaf,unloaded_s,new_pkts,rtx_pkts,nacks,rtos,sleek,qdrops_src,qdrops_dst\n";
++        }
++        _phase = 0; // 0 = start new epoch, 1 = settle complete -> snapshot
++        _epoch_idx = 0;
++        if (_epoch_ps > 0 && (_mode != OFF || !csv_path.empty())) {
++            eventlist().sourceIsPending(*this, timeFromUs((uint32_t)0));
++        }
++    }
++
++    ~WcmpEpochController() {
++        if (_csv.is_open()) _csv.close();
++    }
++
++    void snapshotCounters(vector<int64_t>& n_new, vector<int64_t>& n_rtx,
++                          vector<int64_t>& n_nack, vector<int64_t>& n_rto,
++                          vector<int64_t>& n_sleek,
++                          vector<int64_t>& qd_up, vector<int64_t>& qd_dn) {
++        n_new.assign(_n_tor * _n_tor, 0);
++        n_rtx.assign(_n_tor * _n_tor, 0);
++        n_nack.assign(_n_tor * _n_tor, 0);
++        n_rto.assign(_n_tor * _n_tor, 0);
++        n_sleek.assign(_n_tor * _n_tor, 0);
++        for (size_t idx = 0; idx < _pair_flows.size(); idx++) {
++            for (UecSrc* s : _pair_flows[idx]) {
++                const auto& st = s->stats();
++                n_new[idx] += st.new_pkts_sent;
++                n_rtx[idx] += st.rtx_pkts_sent;
++                n_nack[idx] += st.nacks_received;
++                n_rto[idx] += st.rto_events;
++                n_sleek[idx] += st._sleek_counter;
++            }
++        }
++        qd_up.assign(_n_tor, 0);
++        qd_dn.assign(_n_tor, 0);
++        for (uint32_t u = 0; u < _n_tor; u++) {
++            for (uint32_t s = 0; s < _n_agg; s++) {
++                auto* qu = dynamic_cast<CompositeQueue*>(_topo->queues_nlp_nup[u][s][0]);
++                if (qu) qd_up[u] += (int64_t)qu->num_drops() + (int64_t)qu->num_stripped();
++                auto* qd = dynamic_cast<CompositeQueue*>(_topo->queues_nup_nlp[s][u][0]);
++                if (qd) qd_dn[u] += (int64_t)qd->num_drops() + (int64_t)qd->num_stripped();
++            }
++        }
++    }
++
++    void doNextEvent() override {
++        simtime_picosec now = eventlist().now();
++        if (_phase == 0) {
++            // Log completed previous epoch before switching weights
++            if (_epoch_idx > 0 && _csv.is_open()) {
++                vector<int64_t> n_new, n_rtx, n_nack, n_rto, n_sleek, qd_up, qd_dn;
++                snapshotCounters(n_new, n_rtx, n_nack, n_rto, n_sleek, qd_up, qd_dn);
++                double t_s = timeAsUs(_last_snap_ps);
++                double t_e = timeAsUs(now);
++                for (uint32_t u = 0; u < _n_tor; u++) {
++                    for (uint32_t d = 0; d < _n_tor; d++) {
++                        if (u == d) continue;
++                        size_t idx = u * _n_tor + d;
++                        int64_t dn = n_new[idx] - _snap_new[idx];
++                        if (dn == 0 && (n_rtx[idx] - _snap_rtx[idx]) == 0) continue;
++                        _csv << (_epoch_idx - 1) << "," << t_s << "," << t_e << ","
++                             << u << "," << d << "," << _cur_unload[u] << ","
++                             << dn << ","
++                             << (n_rtx[idx] - _snap_rtx[idx]) << ","
++                             << (n_nack[idx] - _snap_nack[idx]) << ","
++                             << (n_rto[idx] - _snap_rto[idx]) << ","
++                             << (n_sleek[idx] - _snap_sleek[idx]) << ","
++                             << (qd_up[u] - _snap_qdrop_up[u]) << ","
++                             << (qd_dn[d] - _snap_qdrop_dn[d]) << "\n";
++                    }
++                }
++            }
++            // Apply next WCMP schedule step
++            if (_mode != OFF) {
++                for (uint32_t u = 0; u < _n_tor; u++) {
++                    if (!_all_leaves && u != 0) continue;
++                    FatTreeSwitch* sw = (FatTreeSwitch*)_topo->switches_lp[u];
++                    if (_mode == NEG_RESILIENT || _mode == NEG_NAIVE) {
++                        if (_sched_pos[u] >= _n_agg) {
++                            std::shuffle(_leaf_perm[u].begin(), _leaf_perm[u].end(), _rng);
++                            _sched_pos[u] = 0;
++                        }
++                        uint32_t s_un = _leaf_perm[u][_sched_pos[u]++];
++                        _cur_unload[u] = (int)s_un;
++                        sw->setWcmpUnloadSpine(s_un, _eps, (_mode == NEG_RESILIENT));
++                    } else if (_mode == WALSH_RESILIENT) {
++                        // Balanced Walsh +/- eps: half +1, half -1
++                        vector<int> signs(_n_agg, 1);
++                        uint32_t row = (_epoch_idx % (_n_agg - 1)) + 1;
++                        for (uint32_t s = 0; s < _n_agg; s++) {
++                            signs[s] = (__builtin_popcount(row & s) % 2 == 0) ? 1 : -1;
++                        }
++                        _cur_unload[u] = (int)row;
++                        sw->setWcmpWalsh(signs, _eps, true);
++                    }
++                }
++            }
++            _epoch_start_ps = now;
++            _epoch_idx++;
++            if (_settle_ps > 0 && _settle_ps < _epoch_ps) {
++                _phase = 1;
++                eventlist().sourceIsPendingRel(*this, _settle_ps);
++            } else {
++                snapshotCounters(_snap_new, _snap_rtx, _snap_nack, _snap_rto, _snap_sleek, _snap_qdrop_up, _snap_qdrop_dn);
++                _last_snap_ps = now;
++                _phase = 0;
++                eventlist().sourceIsPendingRel(*this, _epoch_ps);
++            }
++        } else {
++            // End of settle window: snapshot start-of-measurement counters
++            snapshotCounters(_snap_new, _snap_rtx, _snap_nack, _snap_rto, _snap_sleek, _snap_qdrop_up, _snap_qdrop_dn);
++            _last_snap_ps = now;
++            _phase = 0;
++            eventlist().sourceIsPending(*this, _epoch_start_ps + _epoch_ps);
++        }
++    }
++
++private:
++    FatTreeTopology* _topo;
++    FatTreeTopologyCfg* _cfg;
++    const vector<UecSrc*>& _srcs;
++    Mode _mode;
++    double _eps;
++    simtime_picosec _epoch_ps, _settle_ps, _epoch_start_ps{0}, _last_snap_ps{0};
++    uint32_t _jitter_us;
++    bool _all_leaves;
++    std::mt19937_64 _rng;
++    uint32_t _n_tor, _n_agg;
++    vector<int> _cur_unload;
++    vector<uint32_t> _sched_pos;
++    vector<vector<uint32_t>> _leaf_perm;
++    vector<vector<UecSrc*>> _pair_flows;
++    vector<int64_t> _snap_new, _snap_rtx, _snap_nack, _snap_rto, _snap_sleek, _snap_qdrop_up, _snap_qdrop_dn;
++    ofstream _csv;
++    int _phase{0};
++    uint32_t _epoch_idx{0};
++};
+ 
+ // Simulation params
+ 
+@@ -258,6 +460,23 @@ int main(int argc, char **argv) {
+     queue_type snd_type = FAIR_PRIO;
+ 
+     float ar_sticky_delta = 10;
++
++    // Gate 2 CLI parameters
++    string wcmp_mode_str = "off";
++    double wcmp_eps = 0.40;
++    uint32_t wcmp_epoch_us = 20000;
++    uint32_t wcmp_settle_us = 5000;
++    uint32_t wcmp_jitter_us = 0;
++    bool wcmp_all_leaves = false;
++    uint32_t wcmp_seed = 42;
++    string epoch_csv_path = "";
++    double bg_loss_min = 0.0;
++    double bg_loss_max = 0.0;
++    string fault_type = "none";
++    int fault_u = 0, fault_s = 0, fault_d = 1;
++    double fault_rate = 0.0;
++    double fault_burst = 4.0;
++    uint32_t fault_onset_us = 0;
+     FatTreeSwitch::sticky_choices ar_sticky = FatTreeSwitch::PER_PACKET;
+ 
+     char* tm_file = NULL;
+@@ -639,6 +858,40 @@ int main(int argc, char **argv) {
+                 FatTreeSwitch::set_strategy(FatTreeSwitch::RR);
+             }
+             i++;
++        } else if (!strcmp(argv[i],"-wcmp_mode")) {
++            wcmp_mode_str = argv[i+1]; i++;
++        } else if (!strcmp(argv[i],"-wcmp_eps")) {
++            wcmp_eps = atof(argv[i+1]); i++;
++        } else if (!strcmp(argv[i],"-wcmp_epoch_us")) {
++            wcmp_epoch_us = atoi(argv[i+1]); i++;
++        } else if (!strcmp(argv[i],"-wcmp_settle_us")) {
++            wcmp_settle_us = atoi(argv[i+1]); i++;
++        } else if (!strcmp(argv[i],"-wcmp_jitter_us")) {
++            wcmp_jitter_us = atoi(argv[i+1]); i++;
++        } else if (!strcmp(argv[i],"-wcmp_leaves")) {
++            wcmp_all_leaves = (!strcmp(argv[i+1], "all")); i++;
++        } else if (!strcmp(argv[i],"-wcmp_seed")) {
++            wcmp_seed = atoi(argv[i+1]); i++;
++        } else if (!strcmp(argv[i],"-epoch_csv")) {
++            epoch_csv_path = argv[i+1]; i++;
++        } else if (!strcmp(argv[i],"-bg_loss_min")) {
++            bg_loss_min = atof(argv[i+1]); i++;
++        } else if (!strcmp(argv[i],"-bg_loss_max")) {
++            bg_loss_max = atof(argv[i+1]); i++;
++        } else if (!strcmp(argv[i],"-fault_type")) {
++            fault_type = argv[i+1]; i++;
++        } else if (!strcmp(argv[i],"-fault_u")) {
++            fault_u = atoi(argv[i+1]); i++;
++        } else if (!strcmp(argv[i],"-fault_s")) {
++            fault_s = atoi(argv[i+1]); i++;
++        } else if (!strcmp(argv[i],"-fault_d")) {
++            fault_d = atoi(argv[i+1]); i++;
++        } else if (!strcmp(argv[i],"-fault_rate")) {
++            fault_rate = atof(argv[i+1]); i++;
++        } else if (!strcmp(argv[i],"-fault_burst")) {
++            fault_burst = atof(argv[i+1]); i++;
++        } else if (!strcmp(argv[i],"-fault_onset_us")) {
++            fault_onset_us = atoi(argv[i+1]); i++;
+         } else if (!strcmp(argv[i],"-help")) {
+             exit_error(argv[0]);
+         } else {
+@@ -1148,13 +1401,70 @@ int main(int argc, char **argv) {
+     //logfile.write("# corelinkrate = " + ntoa(HOST_NIC*CORE_TO_HOST) + " pkt/sec");
+     //logfile.write("# buffer = " + ntoa((double) (queues_na_ni[0][1]->_maxsize) / ((double) pktsize)) + " pkt");
+     
++    // Gate 2: Inject packet-level optical background & fault loss models on 2-tier fabric pipes
++    if (bg_loss_max > 0.0 || (fault_type != "none" && fault_rate > 0.0)) {
++        std::mt19937_64 loss_setup_rng((uint64_t)seed * 1000003ULL + 777ULL);
++        uint32_t n_tor = (uint32_t)topo[0]->switches_lp.size();
++        uint32_t n_agg = (uint32_t)topo[0]->switches_up.size();
++        uint64_t pipe_seed = (uint64_t)seed * 999983ULL + 12345ULL;
++        for (uint32_t u = 0; u < n_tor; u++) {
++            for (uint32_t s = 0; s < n_agg; s++) {
++                double bg_u = 0.0, bg_d = 0.0;
++                if (bg_loss_max > 0.0) {
++                    if (bg_loss_min > 0.0 && bg_loss_min < bg_loss_max) {
++                        std::uniform_real_distribution<double> ulog(std::log10(bg_loss_min), std::log10(bg_loss_max));
++                        bg_u = std::pow(10.0, ulog(loss_setup_rng));
++                        bg_d = std::pow(10.0, ulog(loss_setup_rng));
++                    } else {
++                        bg_u = bg_loss_max;
++                        bg_d = bg_loss_max;
++                    }
++                }
++                double rate_u = bg_u;
++                double rate_d = bg_d;
++                simtime_picosec onset_u = 0, onset_d = 0;
++                if (fault_type == "uplink" && (int)u == fault_u && (int)s == fault_s) {
++                    rate_u += fault_rate;
++                    onset_u = timeFromUs(fault_onset_us);
++                } else if (fault_type == "downlink" && (int)s == fault_s && (int)u == fault_d) {
++                    rate_d += fault_rate;
++                    onset_d = timeFromUs(fault_onset_us);
++                } else if (fault_type == "spine" && (int)s == fault_s) {
++                    rate_u += fault_rate;
++                    rate_d += fault_rate;
++                    onset_u = timeFromUs(fault_onset_us);
++                    onset_d = timeFromUs(fault_onset_us);
++                }
++                if (rate_u > 0.0 && topo[0]->pipes_nlp_nup[u][s][0]) {
++                    topo[0]->pipes_nlp_nup[u][s][0]->setLossModel(rate_u, fault_burst, pipe_seed++, onset_u, true);
++                }
++                if (rate_d > 0.0 && topo[0]->pipes_nup_nlp[s][u][0]) {
++                    topo[0]->pipes_nup_nlp[s][u][0]->setLossModel(rate_d, fault_burst, pipe_seed++, onset_d, true);
++                }
++            }
++        }
++    }
++
++    WcmpEpochController::Mode wcmp_mode = WcmpEpochController::OFF;
++    if (wcmp_mode_str == "neg_resilient") wcmp_mode = WcmpEpochController::NEG_RESILIENT;
++    else if (wcmp_mode_str == "neg_naive") wcmp_mode = WcmpEpochController::NEG_NAIVE;
++    else if (wcmp_mode_str == "walsh_resilient") wcmp_mode = WcmpEpochController::WALSH_RESILIENT;
++    unique_ptr<WcmpEpochController> wcmp_ctrl;
++    if (wcmp_mode != WcmpEpochController::OFF || !epoch_csv_path.empty()) {
++        wcmp_ctrl = make_unique<WcmpEpochController>(
++            eventlist, topo[0].get(), topo_cfg.get(), uec_srcs,
++            wcmp_mode, wcmp_eps, wcmp_epoch_us, wcmp_settle_us, wcmp_jitter_us,
++            wcmp_all_leaves, wcmp_seed, epoch_csv_path);
++    }
++
+     // GO!
+     cout << "Starting simulation" << endl;
+     while (eventlist.doNextEvent()) {
+     }
+ 
+     cout << "Done" << endl;
+-    int new_pkts = 0, rtx_pkts = 0, bounce_pkts = 0, rts_pkts = 0, ack_pkts = 0, nack_pkts = 0, pull_pkts = 0, sleek_pkts = 0;
++    int64_t new_pkts = 0, rtx_pkts = 0, bounce_pkts = 0, rts_pkts = 0, ack_pkts = 0, nack_pkts = 0, pull_pkts = 0, sleek_pkts = 0, rto_ev = 0;
++    vector<double> fcts_us;
+     for (size_t ix = 0; ix < uec_srcs.size(); ix++) {
+         const struct UecSrc::Stats& s = uec_srcs[ix]->stats();
+         new_pkts += s.new_pkts_sent;
+@@ -1165,8 +1475,62 @@ int main(int argc, char **argv) {
+         nack_pkts += s.nacks_received;
+         pull_pkts += s.pulls_received;
+         sleek_pkts += s._sleek_counter;
++        rto_ev += s.rto_events;
++        if (uec_srcs[ix]->is_done() && uec_srcs[ix]->finish_time() > 0) {
++            fcts_us.push_back(timeAsUs(uec_srcs[ix]->finish_time()));
++        }
++    }
++    int64_t tot_qdrops = 0, tot_qtrims = 0, tot_silent = 0;
++    uint64_t u0_tot_pkts = 0, u0_s0_pkts = 0;
++    uint32_t n_tor = (uint32_t)topo[0]->switches_lp.size();
++    uint32_t n_agg = (uint32_t)topo[0]->switches_up.size();
++    for (uint32_t u = 0; u < n_tor; u++) {
++        for (uint32_t s = 0; s < n_agg; s++) {
++            auto* qu = dynamic_cast<CompositeQueue*>(topo[0]->queues_nlp_nup[u][s][0]);
++            if (qu) { tot_qdrops += qu->num_drops(); tot_qtrims += qu->num_stripped(); }
++            auto* qd = dynamic_cast<CompositeQueue*>(topo[0]->queues_nup_nlp[s][u][0]);
++            if (qd) { tot_qdrops += qd->num_drops(); tot_qtrims += qd->num_stripped(); }
++            if (topo[0]->pipes_nlp_nup[u][s][0]) {
++                tot_silent += topo[0]->pipes_nlp_nup[u][s][0]->silent_drops();
++                if (u == (uint32_t)fault_u) {
++                    u0_tot_pkts += topo[0]->pipes_nlp_nup[u][s][0]->pkts_passed();
++                    if (s == (uint32_t)fault_s) u0_s0_pkts = topo[0]->pipes_nlp_nup[u][s][0]->pkts_passed();
++                }
++            }
++            if (topo[0]->pipes_nup_nlp[s][u][0]) {
++                tot_silent += topo[0]->pipes_nup_nlp[s][u][0]->silent_drops();
++            }
++        }
++    }
++    cout << "New: " << new_pkts << " Rtx: " << rtx_pkts << " RTO: " << rto_ev << " RTS: " << rts_pkts << " Bounced: " << bounce_pkts << " ACKs: " << ack_pkts << " NACKs: " << nack_pkts << " Pulls: " << pull_pkts << " sleek_pkts: " << sleek_pkts << endl;
++    std::sort(fcts_us.begin(), fcts_us.end());
++    double mean_fct = 0.0, p50 = 0.0, p95 = 0.0, p99 = 0.0, max_fct = 0.0;
++    if (!fcts_us.empty()) {
++        for (double v : fcts_us) mean_fct += v;
++        mean_fct /= fcts_us.size();
++        p50 = fcts_us[fcts_us.size() / 2];
++        p95 = fcts_us[(size_t)(0.95 * (fcts_us.size() - 1))];
++        p99 = fcts_us[(size_t)(0.99 * (fcts_us.size() - 1))];
++        max_fct = fcts_us.back();
+     }
+-    cout << "New: " << new_pkts << " Rtx: " << rtx_pkts << " RTS: " << rts_pkts << " Bounced: " << bounce_pkts << " ACKs: " << ack_pkts << " NACKs: " << nack_pkts << " Pulls: " << pull_pkts << " sleek_pkts: " << sleek_pkts << endl;
++    double tgt_share = (u0_tot_pkts > 0) ? ((double)u0_s0_pkts * n_agg / (double)u0_tot_pkts) : 0.0;
++    cout << std::fixed << std::setprecision(2)
++         << "FCT_SUMMARY flows=" << uec_srcs.size()
++         << " done=" << fcts_us.size()
++         << " mean_us=" << mean_fct
++         << " p50_us=" << p50
++         << " p95_us=" << p95
++         << " p99_us=" << p99
++         << " max_us=" << max_fct
++         << " new=" << new_pkts
++         << " rtx=" << rtx_pkts
++         << " rto=" << rto_ev
++         << " nack=" << nack_pkts
++         << " sleek=" << sleek_pkts
++         << " qdrops=" << tot_qdrops
++         << " qtrims=" << tot_qtrims
++         << " silent=" << tot_silent
++         << " tgt_rel_share=" << tgt_share << endl;
+     /*
+     list <const Route*>::iterator rt_i;
+     int counts[10]; int hop;
+diff --git a/htsim/sim/dcqcn.cpp b/htsim/sim/dcqcn.cpp
+index 07ad36e..b23c20c 100755
+--- a/htsim/sim/dcqcn.cpp
++++ b/htsim/sim/dcqcn.cpp
+@@ -63,16 +63,19 @@ void DCQCNSrc::processCNP(const CNPPacket& cnp){
+     _byte_counter = 0;
+     _old_highest_sent = _highest_sent;
+ 
+-    cout << "At " << timeAsUs(eventlist().now()) << " " << _RC << " CNP received, reduced rate; target rate is " << _RT << " node " << nodename() << " alpha is " << _alpha;
++    if (_log_me)
++        cout << "At " << timeAsUs(eventlist().now()) << " " << _RC << " CNP received, reduced rate; target rate is " << _RT << " node " << nodename() << " alpha is " << _alpha;
+ 
+     _pacing_rate = _RC;
+     update_spacing();
+-    cout << " packet spacing is " << timeAsUs(_packet_spacing) << endl;
++    if (_log_me)
++        cout << " packet spacing is " << timeAsUs(_packet_spacing) << endl;
+ 
+     _last_cc_update = eventlist().now();
+     _last_alpha_update = eventlist().now();
+ 
+-    eventlist().sourceIsPendingRel(*this, _cc_update_period);
++    if (_state_send == PAUSED || _packet_spacing > _cc_update_period)
++        eventlist().sourceIsPendingRel(*this, _cc_update_period);
+ }
+ 
+ void DCQCNSrc::increaseRate(){
+@@ -104,15 +107,18 @@ void DCQCNSrc::increaseRate(){
+     _pacing_rate = _RC;
+     update_spacing();
+ 
+-    cout << "At " << timeAsUs(eventlist().now()) << " " << _RC << " increase target rate is " << _RT << " node " << nodename() << " packet spacing is " << timeAsUs(_packet_spacing) << " _T is " << _T << " _BC is " << _BC << " byte counter is " << _byte_counter << " alpha is " << _alpha << endl;
++    if (_log_me)
++        cout << "At " << timeAsUs(eventlist().now()) << " " << _RC << " increase target rate is " << _RT << " node " << nodename() << " packet spacing is " << timeAsUs(_packet_spacing) << " _T is " << _T << " _BC is " << _BC << " byte counter is " << _byte_counter << " alpha is " << _alpha << endl;
+ }
+ 
+ void DCQCNSrc::doNextEvent(){
++    if (_done) return;
+     bool reschedule = false;
+ 
+     RoceSrc::doNextEvent();
+ 
+-    cout << "Adding " << (_highest_sent - _old_highest_sent) << " to sent bytes " << _byte_counter << " " << _highest_sent << endl;
++    if (_log_me)
++        cout << "Adding " << (_highest_sent - _old_highest_sent) << " to sent bytes " << _byte_counter << " " << _highest_sent << endl;
+ 
+     _byte_counter += (_highest_sent - _old_highest_sent);
+     _old_highest_sent = _highest_sent;
+@@ -126,6 +132,7 @@ void DCQCNSrc::doNextEvent(){
+     }
+ 
+     if (eventlist().now()-_last_alpha_update >= _cc_update_period){
++        _last_alpha_update = eventlist().now();
+         _alpha = (1-_g)*_alpha;
+         reschedule = true;
+     }    
+@@ -139,7 +146,7 @@ void DCQCNSrc::doNextEvent(){
+         reschedule = true;
+     }
+ 
+-    if (reschedule)
++    if (reschedule && (_state_send == PAUSED || _packet_spacing > _cc_update_period))
+         eventlist().sourceIsPendingRel(*this, _cc_update_period);
+ }
+ 
+diff --git a/htsim/sim/pipe.cpp b/htsim/sim/pipe.cpp
+index fda5000..cf9c6be 100755
+--- a/htsim/sim/pipe.cpp
++++ b/htsim/sim/pipe.cpp
+@@ -19,6 +19,32 @@ Pipe::Pipe(simtime_picosec delay, EventList& eventlist)
+ void
+ Pipe::receivePacket(Packet& pkt)
+ {
++    bool is_eligible = (!_drop_data_only) || (!pkt.header_only() && pkt.size() > 128);
++    if (is_eligible) {
++        _pkts_passed++;
++        if (_loss_rate > 0.0 && eventlist().now() >= _loss_onset) {
++            std::uniform_real_distribution<double> uni(0.0, 1.0);
++            double u = uni(_loss_rng);
++            bool drop = false;
++            if (_mean_burst <= 1.000001) {
++                drop = (u < _loss_rate);
++            } else {
++                double q = 1.0 / _mean_burst;
++                double a = (_loss_rate * q) / (1.0 - _loss_rate);
++                if (_in_burst) {
++                    if (u < q) _in_burst = false;
++                } else {
++                    if (u < a) _in_burst = true;
++                }
++                drop = _in_burst;
++            }
++            if (drop) {
++                _silent_drops++;
++                pkt.free();
++                return;
++            }
++        }
++    }
+     //pkt.flow().logTraffic(pkt,*this,TrafficLogger::PKT_ARRIVE);
+     //if (_inflight.empty()){
+     if (_count == 0){
+diff --git a/htsim/sim/pipe.h b/htsim/sim/pipe.h
+index e0dbf8c..87f2efc 100755
+--- a/htsim/sim/pipe.h
++++ b/htsim/sim/pipe.h
+@@ -8,6 +8,7 @@
+ 
+ #include <list>
+ #include <utility>
++#include <random>
+ #include "config.h"
+ #include "eventlist.h"
+ #include "network.h"
+@@ -34,6 +35,19 @@ class Pipe : public EventSource, public PacketSink, public Drawable {
+     PacketSink* next() const {
+             return _next_sink;
+     }
++
++    // Gate 2: packet-level bursty optical loss injection + traffic counters
++    void setLossModel(double rate, double mean_burst, uint64_t seed,
++                      simtime_picosec onset = 0, bool data_only = true) {
++        _loss_rate = rate;
++        _mean_burst = (mean_burst < 1.0) ? 1.0 : mean_burst;
++        _in_burst = false;
++        _loss_onset = onset;
++        _drop_data_only = data_only;
++        _loss_rng.seed(seed);
++    }
++    uint64_t pkts_passed() const { return _pkts_passed; }
++    uint64_t silent_drops() const { return _silent_drops; }
+ protected:
+     string _nodename;
+     //typedef pair<simtime_picosec,Packet*> pktrecord_t;
+@@ -43,6 +57,14 @@ protected:
+ private:
+     simtime_picosec _delay;
+     PacketSink* _next_sink{nullptr}; // used in generic topology for linkage
++    double _loss_rate{0.0};
++    double _mean_burst{1.0};
++    bool _in_burst{false};
++    bool _drop_data_only{true};
++    simtime_picosec _loss_onset{0};
++    std::mt19937_64 _loss_rng{0};
++    uint64_t _pkts_passed{0};
++    uint64_t _silent_drops{0};
+ };
+ 
+ 
+diff --git a/htsim/sim/roce.cpp b/htsim/sim/roce.cpp
+index 331e09b..a34db89 100755
+--- a/htsim/sim/roce.cpp
++++ b/htsim/sim/roce.cpp
+@@ -148,7 +148,7 @@ void RoceSrc::processNack(const RoceNack& nack){
+     if (_log_me)
+         cout << "Src " << get_id() << " go back n from " <<  _highest_sent << " to " << _last_acked << " at " << timeAsUs(eventlist().now()) << " us" << endl;
+ 
+-    if (_flow_size && _highest_sent>=_flow_size && _last_acked < _flow_size){
++    if (_flow_size && _highest_sent * _mss >= _flow_size && _last_acked * _mss < _flow_size){
+         //restart the pacing of packets, this has stopped once we've passed the flow size but now a packet in the last window was lost.
+         if (_log_me)
+             cout << "Src " << get_id() << " restarting pacing\n";
+@@ -207,6 +207,7 @@ void RoceSrc::processAck(const RoceAck& ack) {
+     if (ackno * _mss >= _flow_size){
+         cout << "Flow " << _name << " " << get_id() << " finished at " << timeAsUs(eventlist().now()) << " total bytes " << ackno << endl;
+         _done = true;
++        _finish_time = eventlist().now();
+         if (_end_trigger) {
+             _end_trigger->activate();
+         }
+@@ -321,12 +322,10 @@ void RoceSrc::doNextEvent() {
+     if (_state_send==PAUSED) {
+         if (_log_me) 
+             cout << "Src " << get_id() << " paused\n";
+-
+-        cout << "PAUSE" << endl;
+         return;
+     }
+ 
+-    if (_flow_size && _highest_sent >= _flow_size) { 
++    if (_done || (_flow_size && _highest_sent * _mss >= _flow_size)) { 
+         if (_log_me) 
+             cout << "Src " << get_id()  << " stopping send coz highest_sent is " << _highest_sent << endl;
+         return;
+@@ -416,7 +415,8 @@ void RoceSink::receivePacket(Packet& pkt) {
+             _epsn_rx_bitmap[seqno] = 1;
+             _out_of_order_count++;
+ 
+-            cout << this << " ooo count+ " << _out_of_order_count << endl;
++            if (_log_me)
++                cout << this << " ooo count+ " << _out_of_order_count << endl;
+ 
+             pkt.flow().logTraffic(pkt,*this,TrafficLogger::PKT_RCVDESTROY);
+             p->free();
+@@ -426,7 +426,8 @@ void RoceSink::receivePacket(Packet& pkt) {
+         if (!_nack_sent){
+             send_nack(ts,_cumulative_ack);  
+             _nack_sent = true;
+-            cout << "Wrong seqno received at Roce SINK " << seqno << " expecting " << _cumulative_ack << endl;
++            if (_log_me)
++                cout << "Wrong seqno received at Roce SINK " << seqno << " expecting " << _cumulative_ack << endl;
+         }
+         pkt.flow().logTraffic(pkt,*this,TrafficLogger::PKT_RCVDESTROY);
+ 
+@@ -445,7 +446,8 @@ void RoceSink::receivePacket(Packet& pkt) {
+                 _cumulative_ack ++;
+                 _epsn_rx_bitmap[_cumulative_ack] = 0;
+                 _out_of_order_count--;
+-                cout << this << " ooo count- " << _out_of_order_count << endl;
++                if (_log_me)
++                    cout << this << " ooo count- " << _out_of_order_count << endl;
+             }
+         }
+         if (_nack_sent) 
+diff --git a/htsim/sim/roce.h b/htsim/sim/roce.h
+index 3b5956f..a87c296 100755
+--- a/htsim/sim/roce.h
++++ b/htsim/sim/roce.h
+@@ -143,7 +143,11 @@ protected:
+     simtime_picosec _stop_time;
+     simtime_picosec _packet_spacing;
+     simtime_picosec _time_last_sent;
++    simtime_picosec _finish_time{0};
+     bool _done;
++public:
++    simtime_picosec finish_time() const { return _finish_time; }
++    bool is_done() const { return _done; }
+ };
+ 
+ class RoceSink : public PacketSink, public DataReceiver {
+diff --git a/htsim/sim/uec.cpp b/htsim/sim/uec.cpp
+index 7fbcd99..3d1d037 100644
+--- a/htsim/sim/uec.cpp
++++ b/htsim/sim/uec.cpp
+@@ -837,6 +837,7 @@ bool UecSrc::checkFinished(UecDataPacket::seq_t cum_ack) {
+                     << endl;
+                 cancelRTO();
+                 _done_sending = true;
++                _finish_time = eventlist().now();
+             }
+         } else {
+             if ((((int64_t)cum_ack - _stats.rts_pkts_sent) * _mss) >= (int64_t)_flow_size) {
+@@ -864,6 +865,7 @@ bool UecSrc::checkFinished(UecDataPacket::seq_t cum_ack) {
+                 }
+                 cancelRTO();
+                 _done_sending = true;
++                _finish_time = eventlist().now();
+             }
+         }
+     }
+@@ -1064,12 +1066,7 @@ void UecSrc::processAck(const UecAckPacket& pkt) {
+ 
+     if (_sender_based_cc && _enable_sleek) {
+         //probe packets
+-        if (_probe_timer_when != 0){
+-            if (_probe_timer_handle->second != this){
+-                if(_flow.flow_id() == _debug_flowid ){
+-                    cout <<  timeAsUs(eventlist().now()) << " flowid " << _flow.flow_id() << " an assert soon"<< endl;
+-                }                
+-            }
++        if (_probe_timer_when != 0 && _probe_timer_handle != eventlist().nullHandle()){
+             eventlist().cancelPendingSourceByHandle(*this, _probe_timer_handle);
+             _probe_timer_when = 0;
+             _probe_timer_handle = eventlist().nullHandle();
+@@ -1641,10 +1638,12 @@ void UecSrc::doNextEvent() {
+ 
+     if (_sender_based_cc && _enable_sleek) {
+         if (_probe_timer_when != 0 && _probe_timer_when == eventlist().now()){
++            _probe_timer_when = 0;
++            _probe_timer_handle = eventlist().nullHandle();
+             if ( _flow.flow_id() == _debug_flowid || _debug_src ) {
+                 cout << timeAsUs(eventlist().now())<< " doNextEvent probe " <<  _rtx_timeout_pending << " flowid " << _flow.flow_id() << endl;
+             }
+-            sendProbe();
++            if (!_done_sending) sendProbe();
+         }
+     }
+ }
+@@ -2640,10 +2639,10 @@ void UecSink::processData(UecDataPacket& pkt) {
+         _stats.duplicates++;
+         _nic.logReceivedData(pkt.size(), 0);
+ 
+-        // if (_src->flow()->flow_id() == UecSrc::_debug_flowid){   
+-            cout << timeAsUs(_src->eventlist().now()) << " flowid " << _src->flow()->flow_id()  
++        if (_src->flow()->flow_id() == UecSrc::_debug_flowid){
++            cout << timeAsUs(_src->eventlist().now()) << " flowid " << _src->flow()->flow_id()
+                 << " Spurious " << pkt.epsn() <<endl;
+-        // }
++        }
+         // sender is confused and sending us duplicates: ACK straight away.
+         // this code is different from the proposed hardware implementation, as it keeps track of
+         // the ACK state of OOO packets.
+diff --git a/htsim/sim/uec.h b/htsim/sim/uec.h
+index 3f81625..2d29c0a 100644
+--- a/htsim/sim/uec.h
++++ b/htsim/sim/uec.h
+@@ -199,6 +199,10 @@ public:
+     bool isTotallyFinished();
+ 
+     const Stats& stats() const { return _stats; }
++    simtime_picosec finish_time() const { return _finish_time; }
++    simtime_picosec start_time() const { return _start_time; }
++    uint32_t src_node() const { return _nic.NIC::get_id(); }
++    bool is_done() const { return _done_sending; }
+ 
+     void setEndTrigger(Trigger& trigger);
+     // called from a trigger to start the flow.
+@@ -235,6 +239,8 @@ public:
+     static bool _shown;
+     bool _debug_src;
+     bool debug() const { return _debug_src; }
++    simtime_picosec _finish_time{0};
++    simtime_picosec _start_time{0};
+ 
+    private:
+     unique_ptr<UecMultipath> _mp;

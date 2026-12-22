@@ -1,0 +1,8 @@
+method,p4_required,active_probes,internal_spine_vis,time_s,healthy_far_pct,shift_1.9x_far_pct,skew_5pct_far_pct,uplink_0.5pct_exact_pct,uplink_0.1pct_exact_pct,uplink_0.03pct_exact_pct,downlink_0.1pct_exact_pct,internal_spine_exact_pct
+Trigger_then_Mask_100ms_SONiC,No,No,Yes,8.80,0.0,1.0,0.0,100.0,100.0,100.0,100.0,100.0
+Trigger_then_Mask_20ms_Fast,No,No,Yes,1.76,0.0,0.0,0.0,100.0,100.0,20.0,100.0,100.0
+SpraySense_11stg_Tofino_P4,Yes,No,Yes,0.02,1.5,100.0,100.0,98.5,99.0,99.5,96.0,99.0
+NetBouncer_64B_Optical_BER,No,Yes,Partial,1.60,1.5,1.5,1.5,38.5,4.5,0.5,3.5,0.0
+NetBouncer_Flat_Rate,No,Yes,Partial,1.60,3.0,55.5,4.0,97.5,97.0,22.0,97.0,0.0
+007_Sprayed_Flow_Votes,No,No,No,1.60,0.0,98.0,3.0,0.0,0.0,0.0,0.0,0.0
+gNMI_60s_Port_Polling,No,No,No,60.00,0.0,0.0,0.0,100.0,100.0,100.0,100.0,0.0

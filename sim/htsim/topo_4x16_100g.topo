@@ -1,0 +1,20 @@
+Nodes 64
+Tiers 2
+Podsize 64
+
+Tier 0
+Downlink_speed_gbps 100
+Radix_down 16
+Radix_up 16
+Oversubscribed 1
+Bundle 1
+Downlink_latency_ns 1000
+Switch_latency_ns 500
+
+Tier 1
+Downlink_speed_gbps 100
+Radix_down 4
+Oversubscribed 1
+Bundle 1
+Downlink_latency_ns 1000
+Switch_latency_ns 500
