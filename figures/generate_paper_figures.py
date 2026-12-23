@@ -1,8 +1,7 @@
-"""Generate clean, uncluttered camera-ready publication figures (PDF + 300-DPI PNG)
-for Trigger-then-Mask in FANcY (SIGCOMM '22) style:
-  - Boxed 4-sided axes, inward-facing ticks, subtle dotted gridlines, flat thin legends
-  - Harmonized FANcY color palette (#009090, #0074B8, #FC9000, #E04838, #7A8694)
-  - Zero floating commentary boxes and zero crowded value labels over bars
+"""Generate clean, uncluttered publication figures (PDF + 300-DPI PNG) for Trigger-then-Mask.
+Style: boxed 4-sided axes, inward-facing ticks, subtle dotted gridlines, flat thin legends,
+cohesive muted palette, zero floating commentary boxes, and zero crowded value labels over bars.
+All numbers match the verified simulation CSVs in results/.
 """
 import os
 import numpy as np
@@ -15,7 +14,6 @@ _BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(_BASE_DIR, "figures") if os.path.basename(_BASE_DIR) != "figures" else _BASE_DIR
 os.makedirs(OUT_DIR, exist_ok=True)
 
-# FANcY (SIGCOMM '22) clean publication Matplotlib style
 plt.rcParams.update({
     "font.family": "serif",
     "font.serif": ["DejaVu Serif", "Times New Roman", "Times"],
@@ -48,12 +46,13 @@ plt.rcParams.update({
     "savefig.pad_inches": 0.06,
 })
 
-# Trigger-then-Mask Original Cohesive Palette (muted, colorblind-safe, publication-grade)
+# Cohesive muted, colorblind-safe publication palette
 C_TEAL  = "#0E7C7B"   # Deep slate teal (100 ms SONiC / primary ours)
 C_BLUE  = "#2563A6"   # Steel cobalt (20 ms fast path / REPS)
-C_AMBER = "#E08E26"   # Warm ochre (SpraySense / highlight)
+C_AMBER = "#E08E26"   # Warm ochre (SpraySense)
 C_RED   = "#D6453A"   # Muted vermilion (Walsh / 007 / fault)
-C_GRAY  = "#7B8794"   # Neutral slate (Oblivious / NetBouncer)
+C_GRAY  = "#7B8794"   # Neutral slate (Oblivious / NetBouncer 100k)
+C_SLATE = "#B8C2CC"   # Light slate (NetBouncer 1k)
 C_INK   = "#1E293B"   # Crisp slate ink
 
 
@@ -86,7 +85,7 @@ def make_fig1_cancellation():
     expected = [1.000, 0.600, 0.031, 0.000]
 
     ax.bar(x - w, oblv, w, label="Oblivious", color=C_GRAY, edgecolor=C_INK, linewidth=0.65)
-    ax.bar(x,     reps, w, label="UEC REPS (Freeze)", color=C_BLUE, edgecolor=C_INK, linewidth=0.65)
+    ax.bar(x,     reps, w, label="UEC REPS", color=C_BLUE, edgecolor=C_INK, linewidth=0.65)
     ax.bar(x + w, bmap, w, label="NoTrim Bitmap", color=C_RED, edgecolor=C_INK, linewidth=0.65)
 
     for xi, exp_v in zip(x, expected):
@@ -105,7 +104,7 @@ def make_fig2_overhead():
     """Fig 2: Collective, LLM Step, and RoCEv2 Packet-Level Slowdown (140 uet-htsim runs)."""
     fig, axes = plt.subplots(1, 3, figsize=(10.6, 2.95))
 
-    # (a) UEC G_{-s} slowdown at realistic 75-81% load vs 100% saturation
+    # (a) UEC G_{-s} slowdown at 75-81% load vs 100% saturation
     ax = axes[0]
     cats = ["S=8\n75% Load", "S=16\n81% Load", "S=8\n100% Sat.", "S=16\n100% Sat."]
     x = np.arange(len(cats))
@@ -139,9 +138,9 @@ def make_fig2_overhead():
     ax.set_ylim(0, 35.0)
     style_legend(ax.legend(loc="upper left", fontsize=7.1))
 
-    # (c) RoCEv2 + DCQCN + Lossless PFC
+    # (c) RoCEv2 + DCQCN + Lossless PFC (GBN vs reorder-tolerant OOO receiver)
     ax = axes[2]
-    cats_c = ["S=8 75%\n(GBN)", "S=8 75%\n(IRN)", "S=16 81%\n(GBN)", "S=16 81%\n(IRN)"]
+    cats_c = ["S=8 75%\n(GBN)", "S=8 75%\n(OOO)", "S=16 81%\n(GBN)", "S=16 81%\n(OOO)"]
     xc = np.arange(len(cats_c))
     g_u0  = [-1.57, -1.57, -0.93, -1.11]
     g_all = [ 0.13, -0.90,  1.14,  1.14]
@@ -160,52 +159,62 @@ def make_fig2_overhead():
 
 
 def make_fig3_literature():
-    """Fig 3: Head-to-Head Comparison vs. Prior Paradigms."""
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.6, 3.45), gridspec_kw={"width_ratios": [1.55, 1.0]})
+    """Fig 3: Faithful Head-to-Head Comparison vs. Prior Paradigms (same models in both panels)."""
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.6, 3.55), gridspec_kw={"width_ratios": [1.55, 1.0]})
 
-    # (a) Exact Localization Accuracy across 5 fault regimes
+    # (a) Exact Localization Accuracy across 5 silent-fault regimes (matched against summary_literature_benchmark.csv)
     scens = ["Uplink\n0.5%", "Uplink\n0.1%", "Uplink\n0.03%", "Downlink\n0.1%", "Internal\nSpine 0"]
     x = np.arange(len(scens))
-    w = 0.145
+    w = 0.132
     ours100 = [100.0, 100.0, 100.0, 100.0, 100.0]
     ours20  = [100.0, 100.0,  20.0, 100.0, 100.0]
-    ss      = [ 98.5,  99.0,  99.5,  96.0,  99.0]
-    nb_ber  = [ 38.5,   4.5,   0.5,   3.5,   0.0]
+    ss      = [ 94.0,  98.0,  57.5,  96.0,  95.0]
+    nb100k  = [ 97.0,  94.5,  19.0,  94.5,  97.5]
+    nb1k    = [ 13.5,   4.0,   1.0,   2.0,   0.0]
     z007    = [  0.0,   0.0,   0.0,   0.0,   0.0]
 
-    ax1.bar(x - 2*w, ours100, w, label="Ours (100 ms SONiC, 0 P4)", color=C_TEAL, edgecolor=C_INK, lw=0.6)
-    ax1.bar(x - 1*w, ours20,  w, label="Ours (20 ms Fast, 0 P4)", color=C_BLUE, edgecolor=C_INK, lw=0.6)
-    ax1.bar(x + 0*w, ss,      w, label="SpraySense (11-stg Tofino P4)", color=C_AMBER, edgecolor=C_INK, lw=0.6, hatch="//")
-    ax1.bar(x + 1*w, nb_ber,  w, label="NetBouncer (64B Optical BER)", color=C_GRAY, edgecolor=C_INK, lw=0.6)
-    ax1.bar(x + 2*w, z007,    w, label="007 (Sprayed)", color=C_RED, edgecolor=C_INK, lw=0.6)
+    ax1.bar(x - 2.5*w, ours100, w, label="Ours (100 ms SONiC, 0 P4)", color=C_TEAL, edgecolor=C_INK, lw=0.55)
+    ax1.bar(x - 1.5*w, ours20,  w, label="Ours (20 ms Fast, 0 P4)", color=C_BLUE, edgecolor=C_INK, lw=0.55)
+    ax1.bar(x - 0.5*w, ss,      w, label="SpraySense (P4, JSQ2)", color=C_AMBER, edgecolor=C_INK, lw=0.55, hatch="//")
+    ax1.bar(x + 0.5*w, nb100k,  w, label="NetBouncer (100k probes, bidir)", color=C_GRAY, edgecolor=C_INK, lw=0.55)
+    ax1.bar(x + 1.5*w, nb1k,    w, label="NetBouncer (1k probes, bidir)", color=C_SLATE, edgecolor=C_INK, lw=0.55)
+    ax1.bar(x + 2.5*w, z007,    w, label="007 Alg. 1 (Sprayed)", color=C_RED, edgecolor=C_INK, lw=0.55)
     ax1.set_ylabel("Exact Fault Localization (%)")
     ax1.set_xticks(x); ax1.set_xticklabels(scens)
     ax1.set_ylim(0, 108)
-    ax1.set_title("(a) Localization accuracy (8$\\times$8 400G Clos, mean-4 bursts)")
-    style_legend(ax1.legend(loc="upper center", bbox_to_anchor=(0.5, -0.22), ncol=2, fontsize=7.5))
+    ax1.set_title("(a) Silent-fault localization (8$\\times$8 400G Clos, mean-4 bursts)")
 
-    # (b) False Alarm Rate under Global 1.9x Shift and 5% DLB Weight Skew
-    nulls = ["Global 1.9x\nLoss Shift", "5% DLB/WCMP\nWeight Skew"]
+    # (b) False Alarm Rate across the exact same 6 models (no model swapping!)
+    nulls = ["Healthy\nControl", "Global 1.9x\nLoss Shift", "Unknown 5%\nDLB Skew"]
     xn = np.arange(len(nulls))
-    w2 = 0.145
-    f_o100 = [1.0,   0.0]
-    f_o20  = [0.0,   0.0]
-    f_ss   = [100.0, 100.0]
-    f_007  = [98.0,  3.0]
-    f_nbf  = [55.5,  4.0]
-    ax2.bar(xn - 2*w2, f_o100, w2, color=C_TEAL, edgecolor=C_INK, lw=0.6, label="Ours (100 ms SONiC)")
-    ax2.bar(xn - 1*w2, f_o20,  w2, color=C_BLUE, edgecolor=C_INK, lw=0.6, label="Ours (20 ms Fast)")
-    ax2.bar(xn + 0*w2, f_ss,   w2, color=C_AMBER, edgecolor=C_INK, lw=0.6, hatch="//", label="SpraySense (P4)")
-    ax2.bar(xn + 1*w2, f_007,  w2, color=C_RED, edgecolor=C_INK, lw=0.6, label="007 (Sprayed)")
-    ax2.bar(xn + 2*w2, f_nbf,  w2, color=C_GRAY, edgecolor=C_INK, lw=0.6, label="NetBouncer (Flat)")
+    w2 = 0.125
+    f_o100   = [0.0,  1.0,   0.0]
+    f_o20    = [0.0,  0.0,   0.0]
+    f_ss     = [6.0, 58.0, 100.0]
+    f_nb100k = [2.0, 30.5,   2.0]
+    f_nb1k   = [3.5,  6.0,   3.5]
+    f_007    = [2.5,  0.0,   2.5]
+
+    ax2.bar(xn - 2.5*w2, f_o100,   w2, color=C_TEAL, edgecolor=C_INK, lw=0.55)
+    ax2.bar(xn - 1.5*w2, f_o20,    w2, color=C_BLUE, edgecolor=C_INK, lw=0.55)
+    ax2.bar(xn - 0.5*w2, f_ss,     w2, color=C_AMBER, edgecolor=C_INK, lw=0.55, hatch="//")
+    ax2.bar(xn + 0.5*w2, f_nb100k, w2, color=C_GRAY, edgecolor=C_INK, lw=0.55)
+    ax2.bar(xn + 1.5*w2, f_nb1k,   w2, color=C_SLATE, edgecolor=C_INK, lw=0.55)
+    ax2.bar(xn + 2.5*w2, f_007,    w2, color=C_RED, edgecolor=C_INK, lw=0.55)
     ax2.axhline(5.0, color=C_INK, linestyle="--", lw=1.1, label="5% FWER limit")
     ax2.set_ylabel("False Alarm Rate (%)")
     ax2.set_xticks(xn); ax2.set_xticklabels(nulls)
     ax2.set_ylim(0, 108)
-    ax2.set_title("(b) Shift & weight-skew false alarms")
-    style_legend(ax2.legend(loc="upper center", bbox_to_anchor=(0.5, -0.22), ncol=2, fontsize=7.4))
+    ax2.set_title("(b) Healthy, shift, and weight-skew false alarms")
 
-    fig.subplots_adjust(bottom=0.33, wspace=0.26)
+    # Unified shared legend cleanly centered across both panels
+    handles1, labels1 = ax1.get_legend_handles_labels()
+    handles2, labels2 = ax2.get_legend_handles_labels()
+    style_legend(fig.legend(
+        handles1 + handles2, labels1 + labels2,
+        loc="lower center", bbox_to_anchor=(0.5, 0.01), ncol=4, fontsize=7.6
+    ))
+    fig.subplots_adjust(bottom=0.28, wspace=0.24)
     save_fig(fig, "fig3_literature")
 
 
@@ -223,16 +232,17 @@ def make_fig4_sensitivity():
     dps = [0.01, 0.02, 0.03, 0.05, 0.10, 0.20, 0.50]
     ex20  = [0.0,  0.0,  15.0,  77.5, 100.0, 100.0, 100.0]
     ex100 = [5.0, 80.0, 100.0, 100.0, 100.0, 100.0, 100.0]
-    ax_a.plot(dps, ex100, "o-", color=C_TEAL, lw=1.7, ms=4.8, mec=C_INK, mew=0.5, label="100 ms SONiC (8.8 s)")
-    ax_a.plot(dps, ex20,  "s--", color=C_BLUE, lw=1.7, ms=4.6, mec=C_INK, mew=0.5, label="20 ms Fast (1.76 s)")
-    ax_a.axvline(0.50, color=C_AMBER, ls=":", lw=1.4, label="SpraySense min (0.5%)")
+    ax_a.plot(dps, ex100, "o-", color=C_TEAL, lw=1.7, ms=4.8, mec=C_INK, mew=0.5, label="100 ms (8.8 s)")
+    ax_a.plot(dps, ex20,  "s--", color=C_BLUE, lw=1.7, ms=4.6, mec=C_INK, mew=0.5, label="20 ms (1.76 s)")
+    ax_a.axvline(0.40, color=C_AMBER, ls=":", lw=1.4, label="SpraySense (0.4%)")
     ax_a.set_xscale("log")
-    ax_a.set_xticks(dps); ax_a.set_xticklabels(["0.01", "0.02", "0.03", "0.05", "0.1", "0.2", "0.5"], fontsize=7.6)
+    ax_a.set_xticks([0.01, 0.02, 0.05, 0.10, 0.20, 0.50])
+    ax_a.set_xticklabels(["0.01", "0.02", "0.05", "0.1", "0.2", "0.5"], fontsize=7.6)
     ax_a.set_xlabel("Fault Loss Rate $\\delta_p$ (%)")
     ax_a.set_ylabel("Exact Localization (%)")
     ax_a.set_ylim(-5, 108)
     ax_a.set_title("(a) Fault severity")
-    style_legend(ax_a.legend(loc="lower right", fontsize=7.0))
+    style_legend(ax_a.legend(loc="lower right", fontsize=6.7, handlelength=1.8))
 
     # (b) Burst length B
     Bs = [1, 2, 4, 8, 16, 32]
@@ -242,7 +252,7 @@ def make_fig4_sensitivity():
     ax_b.plot(Bs, b_far, "^--", color=C_RED, lw=1.5, ms=4.8, mec=C_INK, mew=0.5, label="False Alarm Rate")
     ax_b.set_xscale("log", base=2)
     ax_b.set_xticks(Bs); ax_b.set_xticklabels([str(b) for b in Bs])
-    ax_b.set_xlabel("Mean Optical Burst Length $B$ (pkts)")
+    ax_b.set_xlabel("Mean Burst Length $B$ (pkts)")
     ax_b.set_ylabel("Percentage (%)")
     ax_b.set_ylim(-5, 108)
     ax_b.set_title("(b) Burst tolerance")
@@ -260,7 +270,7 @@ def make_fig4_sensitivity():
     ax_c.set_title("(c) Fabric utilization")
     style_legend(ax_c.legend(loc="center right", fontsize=7.0))
 
-    # (d) Spine Radix Scaling S = 8, 16, 32 (own clean panel — no floating text box!)
+    # (d) Spine Radix Scaling S = 8, 16, 32
     Ss = [8, 16, 32]
     s_ex  = [100.0, 98.3, 92.5]
     s_far = [0.0,   1.7,  0.0]
@@ -281,12 +291,12 @@ def make_fig4_sensitivity():
     e100 = [100.0, 100.0, 100.0]
     ax_e.plot(j100, e100, "o-", color=C_TEAL, lw=1.7, ms=4.8, mec=C_INK, mew=0.5, label="100 ms SONiC ($T_{\\mathrm{settle}}=10$ ms)")
     ax_e.plot(j20,  e20,  "s--", color=C_BLUE, lw=1.7, ms=4.6, mec=C_INK, mew=0.5, label="20 ms Fast ($T_{\\mathrm{settle}}=5$ ms)")
-    ax_e.axvline(2.0, color=C_INK, ls=":", lw=1.2, label="Broadcom SONiC (<2 ms)")
+    ax_e.axvline(2.0, color=C_INK, ls=":", lw=1.2, label="Reported SONiC ECMP (<2 ms)")
     ax_e.set_xlabel("SAI Apply Jitter $\\sigma_{\\mathrm{SAI}}$ (ms)")
     ax_e.set_ylabel("Exact Localization (%)")
     ax_e.set_ylim(75, 104)
     ax_e.set_title("(e) Switch apply jitter")
-    style_legend(ax_e.legend(loc="lower left", fontsize=6.9))
+    style_legend(ax_e.legend(loc="lower left", fontsize=6.8))
 
     save_fig(fig, "fig4_sensitivity")
 
@@ -296,4 +306,4 @@ if __name__ == "__main__":
     make_fig2_overhead()
     make_fig3_literature()
     make_fig4_sensitivity()
-    print("ALL 4 CLEAN SIGCOMM/FANCY EVALUATION FIGURES GENERATED!")
+    print("ALL 4 CLEAN EVALUATION FIGURES GENERATED.")

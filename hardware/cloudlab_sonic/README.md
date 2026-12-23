@@ -1,6 +1,6 @@
 # CloudLab Utah Fixed-Function SONiC Microbenchmark Runbook
 
-This turnkey kit measures the **exact 4 physical hardware metrics** needed to complete the **Trigger-then-Mask** SIGCOMM/NSDI paper on an unmodified fixed-function Broadcom/NVIDIA SONiC switch at CloudLab Utah.
+This turnkey kit measures four physical-hardware metrics for **Trigger-then-Mask** on an unmodified fixed-function Broadcom or NVIDIA SONiC switch at CloudLab Utah.
 
 ## Hardware Topology (`cloudlab_utah_sonic_profile.py`)
 - **1 Fixed-Function Switch (`sonic-sw`):** Dell S4048-ON (Broadcom Trident 2) or Mellanox MSN2410 (NVIDIA Spectrum-1), booted with community SONiC.
@@ -59,4 +59,4 @@ Inject a real `0.1%` bursty loss on `h1`'s ingress NIC (`s=0`):
 ```bash
 sudo tc qdisc replace dev <data_iface> root netem loss 0.1% 75%
 ```
-Repeat Step 3 (`24` commissioning cycles without netem + `10` monitoring cycles with `0.1%` netem) and score the captured epoch loss rates directly with our `M7` detector (`sim/clos/run_canonical_m7_mask_verify.py`) to obtain real physical-switch `t`-statistics and `p`-values!
+Repeat Step 3 (`24` commissioning cycles without `netem` and `10` monitoring cycles with `0.1%` `netem`) and score the captured epoch loss rates directly with the `M7` detector (`sim/clos/run_canonical_m7_mask_verify.py`) to obtain physical-switch $t$-statistics and $p$-values.

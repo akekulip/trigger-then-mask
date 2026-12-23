@@ -1,15 +1,16 @@
-"""Canonical Simplified System Verification: Trigger-then-Mask (G_{-s} Binary Single-Spine Masking + LOO-2 + M7).
+"""Canonical System Verification: Trigger-then-Mask (G_{-s} Binary Single-Spine Masking + LOO-2 + M7).
 
-Tests the final, radically simplified design across ALL critical pass gates & all 3 real hardware tiers:
-  - Plain pre-installed ECMP groups G_all, G_{-0}, ..., G_{-(S-1)} (eps = 1.00, 0 slots on masked spine!)
-    -> Zero WCMP weight hardware, immune to REPS/Bitmap/DLB/JSQ adaptive-spraying cancellation!
-  - Stage 1: LOO-2 Row/Col Matrix Filter + Two-Sided TX/RX Per-Host Spread Gate (0% overhead when healthy!)
-  - Stage 2: Upgraded M7 (Hsu-Scheffe df=min(n1-1,n2-1) + Median-Peer IUT + Exact 2^n1 Sign-Flip + m1>0 + c_peer/bar_r)
-  - Tiers evaluated:
-      * Fast Path / UEC Host-Only (RTX-NACK): 20ms epochs, n1=10 -> 1.76s (S=8)
-      * Unmodified Stock SONiC YANG Floor:   100ms epochs, n1=10 -> 8.80s (S=8), n1=8 -> 7.20s (S=8)
-  - Also tests 16x16 Clos (512 links), ultra-weak 0.01% (1e-4, 50x weaker than SpraySense!), 93% congestion
-    at S=8 and S=16, sparse 1/8 burst bomb, 4/8 Rademacher wave, Adversarial All-8-Host, and multi-faults!
+Evaluates the two-stage localization design across 20 verification scenarios and two operating points:
+  - Plain pre-installed ECMP groups G_all, G_{-0}, ..., G_{-(S-1)} (eps = 1.00, 0 slots on masked spine),
+    requiring zero WCMP weight hardware and eliminating adaptive-spraying weight cancellation.
+  - Stage 1: LOO-2 row/column matrix filter + two-sided TX/RX median-host spread gate (0% healthy overhead).
+  - Stage 2: Composite M7 test (Hsu-Scheffe df=min(n1-1,n2-1), median-peer contrast, exact 2^{n1} sign-flips,
+    Chung-Romano Studentized permutations, and Berger scale-invariant IUT).
+  - Operating points:
+      * Fast Path / UEC Host-Only (RTX - NACK_trim): 20 ms epochs, n1=10 -> 1.76 s (S=8)
+      * Unmodified Stock SONiC flex-counter floor:   100 ms epochs, n1=10 -> 8.80 s (S=8)
+  - Covers 16x16 Clos (512 links), weak 0.03%/0.01% faults, 93% congestion at S=8 and S=16,
+    sparse 1/8 burst perturbations, 4/8 Rademacher waves, all-host NIC faults, and multi-faults.
 """
 import os
 os.environ["OPENBLAS_NUM_THREADS"] = "1"
@@ -143,6 +144,7 @@ def simulate_canonical(
     bg_host_hi=1e-5,
     additive_shift=0.0,
     mult_shift=1.0,
+    weight_skew=0.0,         # Optional unknown/dynamic DLB skew on Spine 2 during monitoring
     exog_pulse_frac=0.0,     # e.g. 1/8 sparse +500ppm pulse bomb OR 4/8 Rademacher wave!
     exog_pulse_amp=0.0,
     force_s1_l0=False,
@@ -243,6 +245,10 @@ def simulate_canonical(
                             else:
                                 w = W_mask_leaf[u, s_cur].copy()
                             prev_s[u] = s_cur
+                        if is_mon and weight_skew > 0.0 and w[2 % S] > 0.0:
+                            w = w.copy()
+                            w[2 % S] *= (1.0 - weight_skew)
+                            w /= w.sum()
                         w_eff[u] = w
 
                     ps_pkts = np.zeros((L, L, S), dtype=np.int64)
